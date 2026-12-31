@@ -8,6 +8,25 @@ In a BrickBuilder chat, say **“fix model”** or start directly with **“add 
 - **When only instructions are available**, Codex works through the steps to reconstruct a private model. It checks part IDs, colors, quantities, repeated subassemblies and attachment points against the checked export. It uses the subassembly boundaries and installation order to identify techniques. [How the skill handles sources and steps](references/add-example.md) explains the evidence and checks.
 - **When only images are available**, Codex explains what it could access and asks before starting a reconstruction. A yes authorizes a draft. Codex identifies inferred details and shows you the result for review.
 
+## What the illustrated review looks like
+
+Send a link or file and say **“Add this as an example to Pip.”** After editing a build together, **“Upload this version to Pip”** uses the latest approved revision. You can start from a generic request without naming sections, parts or joints.
+
+1. **Whole model.** You see the current model from useful angles, the closest existing example and what makes this one worth adding.
+2. **Sections and techniques.** Pictures beside each finding show how distinctive shapes, hidden supports, joints and unusual part combinations work. Codex explains what should stay together, what Pip can change and where the method might help another subject.
+3. **Movement.** Where the model supports it, you see the real joint, the complete moving section and a tested second pose. Blue and red on joint diagrams distinguish the fixed and moving halves. Assembly checks and functional checks are reported separately.
+4. **Your input.** Expect a few short questions based on what the inspection found. For a tipper, Codex might ask “Which details should stay recognizable?”, “The bed and hoist move separately. Is that intentional?” and “What else should I add or leave out before saving?” You can correct a finding, nominate a hidden detail, narrow the scope or approve the proposal. Already answered questions and approvals carry forward for the same revision.
+
+## What reaches Pip Premium
+
+An approved, verified 3D example can enter several searches independently. The editable model gives Pip a starting point. Named sections, specialist parts and methods let Pip borrow individual ideas. Verified detachable assemblies can supply mounting options even for unrelated subjects. For example, Pip can use a car’s turntable under a radar antenna without copying the car.
+
+Codex checks the approved model against the editable source list, searches the sections and techniques, refreshes the mounting index for verified models and checks the new source’s entries. The final illustrated summary lists what was added, reused, excluded or still needs support. Zero usable joints is a valid result. Some unusual connections need new engine support. A fixture check alone cannot prove that a later generation will choose a joint or achieve its intended action.
+
+See [joint inspection](references/add-example.md#inspect-the-checked-joints) for the offline image tool and [registration checks](references/registration.md#check-assembly-fitting) for the Premium pipeline. Paid trial generations and production deployment are separate from saving an example.
+
+## Approval and saving
+
 | What you say | What Codex does |
 | --- | --- |
 | “Add as example” with a new source | Checks the source and library, shows the proposed model and asks you to approve and save the exact revision. |
@@ -18,7 +37,9 @@ In a BrickBuilder chat, say **“fix model”** or start directly with **“add 
 
 Before saving, Codex [expands search terms](references/add-example.md#expand-and-test-search-terms) separately for the example, sections, parts and techniques. It tests alternate wording, exact part IDs and incompatible requests. A guitarist’s hand can find a compatible grip from a seated angler without searching for fishing.
 
-Physical assembly validation is optional for examples. Codex can save an approved [visual example](references/registration.md#visual-examples) with its LDraw model, section images and searchable lessons even when connections or assembly order are unverified. For replay-verified examples such as the [seated fisherman](../../../backend/pip_premium_chatgpt/reference/portfolio/reviewed-waters-edge.json), Pip can also retrieve measured section geometry and stud locations. Generated builds retain their normal checks. Changes to the reviewed model need fresh approval. You can limit a save to one section or just the example. Codex checks for duplicates, preserves a proven method when a linked alternative fits a different shape, and tests retrieval for the approved changes. It reports what it added or reused, remaining limitations and where the changes are available. The [Pip Premium library](../../../backend/pip_premium_chatgpt/README.md#construction-studies) supplies the records to future builds and edits after deployment.
+For a 3D build Codex first tries the editable, replay-verified route. Physical assembly validation is optional for visual examples. Codex can save an approved [visual example](references/registration.md#visual-examples) with its LDraw model, section images and searchable lessons even when connections or assembly order are unverified. For replay-verified examples such as the [seated fisherman](../../../backend/pip_premium_chatgpt/reference/portfolio/reviewed-waters-edge.json), Pip can also retrieve measured section geometry and stud locations. Generated builds retain their normal checks. Changes to the reviewed model need fresh approval. You can limit a save to one section or just the example. Codex checks for duplicates, preserves a proven method when a linked alternative fits a different shape, and tests retrieval for the approved changes. It reports what it added or reused, remaining limitations and where the changes are available. The [Pip Premium library](../../../backend/pip_premium_chatgpt/README.md#construction-studies) supplies the records to future builds and edits after deployment.
+
+## Setup
 
 Codex discovers the skill in this checkout. To use it across projects, run the following once from the repository root in a stable checkout. This also removes the old skill link if it points to this checkout.
 

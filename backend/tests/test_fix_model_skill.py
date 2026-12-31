@@ -289,3 +289,46 @@ def test_exact_plate_aliases_replay_without_changing_source(checker, tmp_path):
     assert [v.part for v in draft.parts] == ["3023b", "4073"]
     assert source.read_text() == text
     assert [v.part for v in checker.read_model(source)] == ["3023", "6141"]
+
+
+@HAS_LIBRARY
+def test_private_joint_views_match_export_and_do_not_mutate_it(
+    checker, monkeypatch, tmp_path
+):
+    tool = load_tool(monkeypatch, "inspect_joints")
+    source = tmp_path / "ramp.lua"
+    source.write_text("""section("support")
+box(-7,-8,0,16,16,3,0)
+for i=0,4 do brick(0,0,3+i*3,2,1,0) end
+section("ramp")
+panel(0,0,18,"H",0,12,function() plate(0,0,0,2,8,4) end)
+""")
+    revision, images = tmp_path / "revision", tmp_path / "images"
+    review = checker.review(source, revision)
+    original = (revision / "model.ldr").read_bytes()
+    result = tool.inspect(revision, images, "lift")
+    assert result["ordered_sha256"] == review["ordered_sha256"]
+    assert result == json.loads((images / "joints.json").read_text())
+    [group] = result["groups"]
+    [mount] = group["mounts"]
+    parts = checker.read_model(revision / "model.ldr")
+    assert parts[mount["fixed"] - 1].part == "3937"
+    assert parts[mount["moving"] - 1].part == "3938"
+    assert group["support_contacts"] and len(group["payload"]) == 1
+    assert group["status"] == "passed"
+    for image in ("joint-01-joint.png", "joint-01-load.png", group["alternate"]):
+        assert (images / image).read_bytes().startswith(b"\x89PNG")
+    assert (revision / "model.ldr").read_bytes() == original
+    with pytest.raises(FileExistsError):
+        tool.inspect(revision, images)
+
+
+@HAS_LIBRARY
+def test_rigid_review_invents_no_joint_or_pose(checker, monkeypatch, tmp_path):
+    tool = load_tool(monkeypatch, "inspect_joints")
+    source = tmp_path / "fixed.ldr"
+    source.write_text(PAIR)
+    revision, out = tmp_path / "revision", tmp_path / "images"
+    checker.review(source, revision)
+    assert tool.inspect(revision, out)["groups"] == []
+    assert not list(out.glob("*.png"))
