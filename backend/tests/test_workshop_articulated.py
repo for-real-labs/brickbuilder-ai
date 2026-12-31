@@ -195,3 +195,15 @@ def test_bar_socket_requires_an_open_bore():
     closed = replace(rim, part="4073")
     assert contact.contact(handle, closed) == 2
     assert not articulated.compound([handle, closed])
+
+
+def test_center_bore_accepts_opposed_pins_without_moving_outer_sockets():
+    host = brick("48172", [0, 0, 0])
+    front = brick("43093", [0, 10, -20], np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]]))
+    back = brick("61332", [0, 10, 20], np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]]))
+    joints = articulated.compound([host, front, back])
+    assert set(joints) == {(0, 1), (0, 2)}
+    assert joints[0, 1]["pull"] == [0, 0, -1]
+    assert joints[0, 2]["pull"] == [0, 0, 1]
+    assert contact.contact(front, back) != 2
+    assert not articulated.compound([host, replace(back, xyz=back.xyz + [1, 0, 0])])

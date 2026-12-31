@@ -63,5 +63,9 @@
 {"host":"53989","part":"53451","kind":"bar","offset":[23,17.5,-7],"rotation":[1.0,0.0,0.0,0.0,-1.0,0.0,0.0,0.0,-1.0],"pull":[0,0,-1],"signature":"3f30f3b7b521052cc5243b9434e1bc6ae826564208671dc6f7a72ae6d27d01e3"},
 {"host":"53989","part":"53451","kind":"bar","offset":[23,17.5,7],"rotation":[-1.0,0.0,0.0,0.0,-1.0,0.0,0.0,0.0,1.0],"pull":[0,0,1],"signature":"a17bab542140fe02ca4c31dd5a918b99b7dd6ee528b9e28a4ae1147910946328"},
 {"host":"2540","part":"gds-90293","kind":"bar","offset":[16,2,-20],"rotation":[0,1,0,0,0,1,1,0,0],"pull":[1,0,0],"signature":"48c92454d39405fda30dafcaf18ec0dbe14cc732620ac9529824deec2dff0274"},
-{"host":"2540","part":"gds-90293","kind":"bar","offset":[-16,2,-20],"rotation":[0,-1,0,0,0,1,-1,0,0],"pull":[-1,0,0],"signature":"3cfc56076b750f1dabde461707fff4c0e83fc66070d044cf1047361ac5cb8178"}
+{"host":"2540","part":"gds-90293","kind":"bar","offset":[-16,2,-20],"rotation":[0,-1,0,0,0,1,-1,0,0],"pull":[-1,0,0],"signature":"3cfc56076b750f1dabde461707fff4c0e83fc66070d044cf1047361ac5cb8178"},
+{"host":"3700","part":"43093","offset":[0,10,-10],"rotation":[0,0,1,0,1,0,-1,0,0],"kind":"pin","pull":[0,0,-1],"signature":"4271dc6c9af502919ce4e6360def3b3ae880b7f017d50841b809a0dbddadbe1e"},
+{"host":"3700","part":"61332","offset":[0,10,-10],"rotation":[0,-1,0,0,0,-1,1,0,0],"kind":"pin","pull":[0,0,-1],"signature":"1f525e9eca866797ebf98d90deaf968b0dddef2fdaa456e82dc407e2757e71ec"},
+{"host":"48172","part":"43093","offset":[0,10,-20],"rotation":[0,0,-1,0,1,0,1,0,0],"kind":"pin","pull":[0,0,-1],"signature":"8889eda33400f94c52ff87d60231caeb2783999b23f34dd27d9f4cd006692ffb"},
+{"host":"48172","part":"61332","offset":[0,10,20],"rotation":[0,-1,0,0,0,-1,1,0,0],"kind":"pin","pull":[0,0,1],"signature":"e01219a4c5eea069b60ef83bca59cd573eee88cf28370cc44305d4381f1b0aba"}
 ]
