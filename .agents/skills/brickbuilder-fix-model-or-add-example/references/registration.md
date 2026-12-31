@@ -1,14 +1,18 @@
 # Register approved knowledge in Pip Premium
 
-Read this after both approval of the exact model and a request to save. Work from the app repo root. Target `backend/pip_premium_chatgpt`. The standalone experiment and other Pip variants have separate loaders.
+Read the verification steps before approval. Register only after approval of the exact model and a request to save. Work from the app repo root. Target `backend/pip_premium_chatgpt`. The standalone experiment and other Pip variants have separate loaders.
 
-## Visual examples
+## Mandatory verification
 
-Physical assembly validation is optional. When saving without replay, use the following path in place of the assembly checks and step trace below. Keep the approval, source rights, duplicate search, keyword expansion and retrieval checks.
+Use the repository root, the backend Python environment, LDraw, Node and the locked frontend dependencies (`npm --prefix frontend ci` if missing). Set `revision` to the private output folder from `review_build.py`. Use an isolated temporary workspace for source files and intermediate geometry.
 
-1. Inspect the LDraw model and views. Use the [reviewed fisherman brief](../../../../backend/pip_premium_chatgpt/reference/portfolio/reviewed-waters-edge.json) for the field structure. For a visual study, start a separate brief and replace the example’s section numbers, lessons, attribution and fingerprints with those of the approved model. Set `"mode": "visual"`. In the backend environment, load the approved file with `parts = ldraw.load(path)` from `pip_premium_chatgpt.engine`. Use `portfolio.fingerprint(parts)` and `portfolio.fingerprint(parts, ordered=True)` for the placement and ordered digests. Number sections from one in that same order.
-2. Document substitutions, approximate steps and unresolved joints. Preserve author, source and license. Describe pose, form, color and visible details in the lessons. Do not assert a secure attachment from an image. Keep part aliases tied to actual placements.
-3. Run the same registration command below. The `visual-<id>` files include an LDR, brief and archive of images and advisory lessons. Verify all three. Search for `body:study/visual-<id>`, `section:study/visual-<id>-<section>` and `technique:lesson-<id>-<method>`. Only stocked parts enter the available inventory. Leave replay marked unverified.
+```sh
+backend/.venv/bin/python .agents/skills/brickbuilder-fix-model-or-add-example/scripts/verify_example.py "$revision"
+```
+
+This read-only run must pass before proposing a save. It checks the repository Brickwith snapshot and active supplier catalog, expanded SKU quantities, the saved assembly, the placement digests, parts list, guide and actual frontend reader. Viewer steps can split large groups. They must still match the ordered model and verified parent steps, including directions and preassembly. Open the locally generated guide and check the first, middle and final steps plus complex joins. Never run an imported HTML guide as trusted code.
+
+Show the final model, substitutions, verified part count and guide results. On failure repair the working model, regenerate in a fresh directory and repeat. If blocked, save nothing. Keep only the final approved revision and its evidence. Source citation and licensing metadata must survive cleanup.
 
 ## Establish the scope for replay-verified builds
 
@@ -16,7 +20,7 @@ For a direct addition, use the same checks as a repaired build. Review the [sour
 
 1. Match the pictured revision to the private `review.json` and the checked `model.ldr` beside it. Require an export, assembly replay, no weak links and a successful match if requested. When converting Lua, run `review_build.py` with `--match` against that LDraw file and automatic repair off. Reject a mismatch. The checker uses the backend environment, a C++17 compiler and `LDRAW_DIR` or `~/ldraw`.
 2. Review the original feedback against the accepted views. For each useful difference identify the symptom, what changed, the required mount or dimensions, why it works and when to avoid it. Search existing entries for the same method or example. Amend a matching record once. Do not invent a new technique, successful application or approval to fill a category.
-3. Keep private inputs, customer identifiers, URLs with tokens, original conversation, paid reference images and untrusted code out of Git. Use only shareable geometry and preserve author, source and license. For a limited request keep the work within that scope. If only a section is approved for sharing, use a standalone checked subassembly or document its method without storing the rest of the model.
+3. Keep private inputs, customer identifiers, URLs with tokens, original conversation, paid reference images and untrusted code out of Git. Use only shareable geometry and preserve author, source and license. For a limited request keep the work within that scope. If only a section is approved for sharing, use a standalone checked subassembly and check it independently without storing the rest of the model.
 
 ## Prepare the search terms
 
@@ -38,10 +42,10 @@ Name the clip separately in a grip technique only if that method uses it. Review
 - **Measured techniques.** Extract any new transferable solutions into the appropriate section’s `techniques` array. Follow the [lakehouse example](../../../../backend/pip_premium_chatgpt/reference/portfolio/reviewed-autumn-lakehouse.json). Each record has `id`, `feature` terms, `shape` cues, `how`, `benefit` and the key `parts` IDs from that section. These become independently searchable as `technique:lesson-<build>-<id>` and link to the worked assembly. Reuse existing methods when applicable. For an approved car, put the replayable body in the car library and add any new measured methods with their own supporting study, avoiding duplicate whole-body suggestions.
 - **New technique or learning.** Put transferable guidance directly in the searchable section lesson or the matching method. Native methods live in `engine/techniques/*.json` arrays. Each needs a unique lowercase hyphenated `id`, `mounts`, `feature`, `shape`, `how`, `benefit` and relevant `parts`, `requires` and `example`. Confirm that `techniques.suggestions` supplies the mount for the intended subject. If a new construction is needed, implement and document the supported helper and instrument only its successful branch using `technique("id")` in the trusted Lua library or an equivalent verified command. Exercise the real sandbox and replay. Comments do not prove use. Keep observational techniques in the measured study when they have no executable implementation.
 
-From `backend/` with `LDRAW_DIR` set, run the registration command for an approved visual or measured study.
+For the approved final study, set the brief mode to `reviewed`. From the repository root use this command only after the user has approved the specific revision and requested saving. It repeats verification, checks both brief digests, registers that geometry and refreshes the mounting index. Do not bypass it with the general importer or a visual study.
 
 ```sh
-PYTHONPATH=. .venv/bin/python scripts/register_workshop_study.py "$revision/model.ldr" "$private_brief"
+backend/.venv/bin/python .agents/skills/brickbuilder-fix-model-or-add-example/scripts/verify_example.py "$revision" --register "$private_brief"
 ```
 
 This produces one inspectable JSON brief and one archive under `pip_premium_chatgpt/reference/portfolio/`. Compare existing records before replacing a study. Keep one active version per distinct lesson. The Standard importer rebuilds a different archive and is unnecessary for a chat save.
@@ -69,7 +73,7 @@ Group each separable feature by its actual attachment boundary. Include both sid
 
 For each approved whole build, follow [the editable example checklist](../../../../backend/pip_premium_chatgpt/README.md#editable-premium-examples). Keep the paired reviewed ZIP and JSON together. Give independently editable features separate section IDs and check which studs, covers and stock colors are usable. From `backend/` with the backend environment active and LDraw configured, run `python -m pip_premium_chatgpt.engine.study_edits <slug>` in a fresh process. Check the digest and part count against the approved drawing. Exercise the selection, edit compilation and replay checks in `tests/test_workshop_study_edits.py`. Confirm that a related request reaches this model and an incompatible request does not. Keep visual-only, Standard imports and unapproved candidates out of this path.
 
-When generation testing is authorized, run one different subject or role using the ordinary Premium pipeline. Let Pip invent the change. Do not prebuild the requested accessory. Show the original and selected views, identify whether the prompt named the example, report the measured additions, removals and recolors, and check saved assembly replay and the guide. Flag failed or merely cosmetic changes. The variant stays private unless separately approved.
+When generation testing is authorized, run one different subject or role using the ordinary Premium pipeline. Let Pip invent the change. Do not prebuild the requested accessory. Show the approved example and selected variant views, identify whether the prompt named the example, report the measured additions, removals and recolors, and check saved assembly replay and the guide. Flag failed or merely cosmetic changes. The variant stays private unless separately approved.
 
 ## Check assembly fitting
 

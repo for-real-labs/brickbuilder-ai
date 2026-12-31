@@ -332,3 +332,54 @@ def test_rigid_review_invents_no_joint_or_pose(checker, monkeypatch, tmp_path):
     checker.review(source, revision)
     assert tool.inspect(revision, out)["groups"] == []
     assert not list(out.glob("*.png"))
+
+
+def test_skill_rejects_visual_registration_before_any_write(monkeypatch, tmp_path):
+    gate = load_tool(monkeypatch, "verify_example")
+    with pytest.raises(ValueError, match="Only reviewed"):
+        gate.verify(tmp_path, {"mode": "visual"})
+    assert not list(tmp_path.iterdir())
+
+
+@HAS_LIBRARY
+def test_skill_rejects_unavailable_colors_and_missing_guide(
+    checker, monkeypatch, tmp_path
+):
+    gate = load_tool(monkeypatch, "verify_example")
+    source = tmp_path / "source.ldr"
+    source.write_text(PAIR)
+    out = tmp_path / "review"
+    checker.review(source, out)
+    model = out / "model.ldr"
+    good = model.read_text()
+    model.write_text(good.replace("1 4 ", "1 99999 ", 1))
+    with pytest.raises(ValueError, match="unavailable"):
+        gate.verify(out)
+    model.write_text(good)
+    (out / "instructions.html").unlink()
+    with pytest.raises(FileNotFoundError):
+        gate.verify(out)
+    assert source.read_text() == PAIR
+
+
+@HAS_LIBRARY
+def test_skill_requires_full_brickbuilder_reader_replay(checker, monkeypatch, tmp_path):
+    gate = load_tool(monkeypatch, "verify_example")
+    if not (gate.ROOT / "frontend/node_modules/.bin/esbuild").exists():
+        pytest.skip("Requires frontend dependencies")
+    source = tmp_path / "source.ldr"
+    source.write_text(PAIR)
+    out = tmp_path / "review"
+    review = checker.review(source, out)
+    assert len(gate.verify(out, review)) == 2
+    with pytest.raises(ValueError, match="different placements"):
+        gate.verify(out, dict(review, ordered_sha256="wrong"))
+    viewer = gate.read_viewer((out / "model.ldr").read_text())
+    monkeypatch.setattr(gate, "read_viewer", lambda _: viewer)
+    viewer["parts"][0]["x"] += 1
+    with pytest.raises(ValueError, match="placement mismatch"):
+        gate.verify(out)
+    viewer["parts"][0]["x"] -= 1
+    viewer["steps"][-1].pop("direction")
+    with pytest.raises(ValueError, match="direction"):
+        gate.verify(out)
