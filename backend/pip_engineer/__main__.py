@@ -69,6 +69,11 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
                     and provider.spend(run) / provider.USD + 0.14 <= cap
                 ):
                     refine_details(workshop, root, source, photos, run, cap, data)
+                if (
+                    not data.get("near_replica")
+                    and provider.spend(run) / provider.USD + 0.05 <= cap
+                ):
+                    refine_layout(workshop, root, source, photos, run, cap, data)
     except (provider.BudgetError, provider.ProviderError) as exc:
         data["stopped"] = str(exc)
     finally:
@@ -143,6 +148,30 @@ def refine_details(workshop, root, source, photos, run, cap, data):
         data["detail_folder"] = str(
             (incumbent / review["pose_folder"]).relative_to(source)
         )
+
+
+def refine_layout(workshop, root, source, photos, run, cap, data):
+    """Re-register the winning assembly, then compare only qualified proposals."""
+    from . import layout, ridge
+
+    folder = (
+        data.get("detail_folder")
+        or data.get("surface_folder")
+        or data.get("pose_folder")
+    )
+    incumbent = source / folder if folder else source
+    posed = layout.candidate(workshop, incumbent, incumbent / "layout", photos[0])
+    if not posed:
+        return
+    alternatives = [posed, *ridge.candidates(workshop, posed)]
+    review = {"predicted_ids": data.get("predicted_ids", [])}
+    select_pose(root, incumbent, alternatives, photos, run, cap, review)
+    data["layout_review"] = review
+    if review.get("near_replica"):
+        data["near_replica"] = True
+    if review.get("pose_selected"):
+        chosen = next(p for p in alternatives if p.name == review["pose_folder"])
+        data["detail_folder"] = str(chosen.relative_to(source))
 
 
 def finish_design(workshop, root, source, photos, run, cap, data):

@@ -96,7 +96,8 @@ def engineer(trace):
     return {
         "status": "validated" if result["accepted"] is not None else "failed",
         "cost": result["cost_usd"],
-        "reason": result.get("detail_review", {}).get("pose_comparison")
+        "reason": result.get("layout_review", {}).get("pose_comparison")
+        or result.get("detail_review", {}).get("pose_comparison")
         or result.get("surface_review", {}).get("pose_comparison")
         or result.get("pose_comparison")
         or result.get("comparison")

@@ -213,3 +213,12 @@ the same module. If replay identifies a trapped brick, Pip can exchange
 its position with a different length brick of the same width, height
 and color in that course. The new seam must pass independent replay.
 The lab exports the verified placement script after either correction.
+
+The final layout search uses transparent photo backgrounds. It estimates
+scale from the stationary assembly, then tests pivot angles, nearby stud
+positions, and rigid moves of hinged decks or tall posts. The full outline
+is measured again with uniform centering and scaling. Candidates must pass
+the workshop before Claude compares them with the incumbent. The same
+budget covers that review. See `layout_review` in the report and the
+layout folder's `fit.json` for measured movement. A higher silhouette
+score alone cannot establish a matching model.

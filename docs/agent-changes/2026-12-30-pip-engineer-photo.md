@@ -108,6 +108,14 @@ I replayed the passes in stages on the seventh photo generation. The first two c
 
 The mask score rose from 67.14% to 68.17%, below the earlier study at 74.26%. Claude still rated it DIFFERENT. The wings, head, chest, reeds and water need more work. No new unattended generation verified the combined selection path. Local compute and engineering time are excluded from the API cost.
 
+## Photo registration and rigid placement
+
+Pip now registers a photo against the stationary height of a model. It searches nearby seats and angles for movable branches using the other parts as obstacles. It can shift a whole stalk or paired hinge deck on the mounting grid. Finishing options smooth exposed steps and bridge a wide screen. Every exported choice still needs workshop verification and the budgeted Claude visual comparison. Pip Lab follows the nested selection and displays the final comparison.
+
+On the saved seventh photo study, the final stage moved 13 branches, one stalk and one paired hinge deck. The front silhouette rose from 68.17% to 75.77%. Claude selected the 76.43% version with smoother wing edges over a 76.55% version that covered the chest studs. The earlier study measured 74.26%. The same search separately improved the original v7 draft from 59.64% to 61.97%. Running the fitter on the earlier 1,082-piece study yielded no verified improvement.
+
+The final staged export has 1,260 pieces, 56 IDs and 729 steps. Local replay matched every selected placement. The cumulative generation cost including staged comparisons was $1.447422 across 30 Claude calls. The detached-looking beak, wing surfaces, water and foliage still differ. Claude rated it DIFFERENT. This verifies the last stage on a saved generation. A new unattended run has not verified the combined workflow.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.
