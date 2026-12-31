@@ -28,7 +28,7 @@ The review record includes why the selector chose or declined techniques, separa
 
 ## Construction studies
 
-The [BrickBuilder Fix Model or Add Example skill](../../.agents/skills/brickbuilder-fix-model-or-add-example/SKILL.md) can start with a new reference or a chat revision. It checks for similar records, traces the build’s sections and saves approved examples and lessons. [Usage and approval rules](../../README.md#brickbuilder-fix-model-or-add-example) cover when the skill can save.
+The [BrickBuilder Fix Model or Add Example skill](../../.agents/skills/brickbuilder-fix-model-or-add-example/SKILL.md) can start with a new reference or a chat revision. It checks for similar records, traces the build’s sections and saves approved examples and lessons. [Usage and approval rules](../../.agents/skills/brickbuilder-fix-model-or-add-example/README.md) cover when the skill can save.
 
 The workshop searches for a body, individual sections and construction techniques separately. For example, a perched bird can use the silhouette of one toucan and the eye assembly of another. A visual critique can change the section match during a revision. The generation review records the study IDs, feature matches and images. Suggestions and verified helper execution are recorded separately.
 
