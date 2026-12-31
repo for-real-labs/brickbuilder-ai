@@ -7,6 +7,7 @@ from pip_agent.kit import KitError
 from .frond import curved_stem as build_stem
 from .frond import frond as build_frond
 from .frond import tapered_tip as build_tip
+from .loft import build as build_loft
 from .sculpture import tools_for
 from .sheet import pack
 
@@ -76,6 +77,10 @@ def bind(kit):
     ):
         pack(put, cells, color, y, f, layers, vertical, tile, short=short)
 
+    def loft(profile, color, y=0, f=WORLD, recesses=(), bricks=False, backed=False):
+        height = build_loft(put, sheet, profile, color, y, f, recesses, bricks, backed)
+        return frame(y=y + height, parent=f)
+
     def pivot(x, y, z, yaw, color, f=WORLD, lift=1, pid="4073"):
         """Lift the rotating plane clear of studs. Local stud (0,0) clutches the riser."""
         if type(lift) is not int or not 1 <= lift <= 12:
@@ -144,6 +149,7 @@ def bind(kit):
         "offset_post": offset_post,
         "world": WORLD,
         "sheet": sheet,
+        "loft": loft,
         "pivot": pivot,
         "swivel": swivel,
         "spine": spine,

@@ -319,3 +319,30 @@ panel four plates outward, inserts two tapered laminations and uses
 15068 curved slopes to finish the sides. All added IDs must be listed.
 This specialized fit follows the swivel search. Other structures rely
 on the designer and the four-view critique.
+
+## Building rounded sections
+
+Claude can use `loft` in the restricted Python kit. Each tuple gives the
+width and depth in studs and the height in plates. The helper fills an
+elliptical cross section for each layer and returns the frame at its top.
+
+```python
+top = loft([(4, 4, 2), (6, 6, 4), (4, 4, 2)], 272, bricks=True)
+put("3024", 0, 0, 0, 0, f=top)
+```
+
+The first two layers cross plate seams. Use `backed=True` only on an
+existing studded backing. With `bricks=True`, three equal layers can
+use 3001 and 3004 bricks and 3024 plates. The plate courses can also
+use 3023, 3623, 3710 and 3666. Leave cells open for other assemblies
+with `recesses=[(x, z, first_layer, stop_layer)]`, counting from zero
+and excluding the stop layer. Check for unsupported overhangs and
+exposed mounting studs. All ordinary workshop checks still apply.
+
+The optional face fitter recognizes one arrangement of a 90370 detail
+and two projecting tooth plates on a swivel. It measures the two-layer
+backing from its studs, reserves a channel for the tip mounts, places
+a core behind the outer markings and searches twelve neck positions
+and angles against the photo. It submits only a verified assembly to
+the four-view comparison. This search needs an isolated reference
+with transparency. The loft helper itself is available on any subject.

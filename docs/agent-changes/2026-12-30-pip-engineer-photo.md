@@ -196,6 +196,12 @@ The selected refit passed software validation with 1,025 pieces and 578 steps. P
 
 The separate fresh photo and inventory trial produced a five-part spatial plan and used the swivel, but still had 181 faults after its first repair. The next edit hit the token limit at $0.59917 cumulative spend. No model qualified. Subsequent code can recover fully closed repair blocks before a truncated final block. That recovery has only been tested with synthetic responses.
 
+## Building depth behind a projecting feature
+
+Added elliptical sections with optional brick packing and recesses to the restricted Python kit. A specialized fit for a pair of projecting tooth plates uses this helper on existing geometry, keeps the projections independently mountable and moves the eye and cheek onto the outside of the new volume. The search tests neck positions against the reference silhouette. Earlier layers that passed a static overlap check but trapped the beak during assembly were discarded.
+
+On the saved inventory design the final fitter inserted 22 bricks, moved the eye and cheek six plates outward and retained the 24° projection. The verified 1,047-piece export uses 39 listed IDs and 317 placements within color and quantity limits. The offline viewer navigated all 680 steps and the final replay reproduced the script and LDraw export byte for byte. Claude selected the new head from five alternatives, rated it DIFFERENT and flagged the rear, wings and base. The eye was hard to see on the review sheet. Centered front overlap decreased from 76.20% to 75.47%. The final comparison added $0.031626, bringing cumulative spend for this saved design to $1.427508. The new helper has not yet been verified in a fresh end-to-end generation. Physical stability remains untested.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

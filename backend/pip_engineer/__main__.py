@@ -15,6 +15,7 @@ from . import (
     contour_fit,
     deck_fit,
     depth_fit,
+    face_fit,
     inventory,
     loop_repair,
     multiview,
@@ -149,14 +150,17 @@ def review_stock(workshop, source, winner, photos, run, cap, data):
     if not photos or photos[0] is None:
         return winner
     depth = depth_fit.candidate(workshop, winner, source / "depth-fit")
-    if winner == source and not depth:
-        return source
     choices = [source] if winner == source else [source, winner]
     if depth:
         choices.append(depth)
         body = contour_fit.candidate(workshop, depth, source / "body-fit")
         if body:
             choices.append(body)
+    face = face_fit.candidate(workshop, choices[-1], source / "face-fit", photos[0])
+    if face:
+        choices.append(face)
+    if len(choices) == 1:
+        return source
     checks = [multiview.review(folder) for folder in choices]
     data["stock_views"] = {
         folder.name: check for folder, check in zip(choices, checks, strict=True)
