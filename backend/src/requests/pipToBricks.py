@@ -721,7 +721,8 @@ async def _draft_instruction_source(source, auth_info):
     return None
 
 
-async def pip_to_bricks(request, auth_info, source=None, *, validate=False, validation_guidance="", http_request=None):
+async def pip_to_bricks(request, auth_info, source=None, *, validate=False, validation_guidance="", http_request=None,
+                        recovery_id=None):
     owned = bool(source and owns_generation(source, auth_info))
     if validate and source is None:
         raise HTTPException(404, "Generation not found")
@@ -751,6 +752,8 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
     if request.saved_parts_list_id and source and not owned:
         require_generation_access(source, auth_info)
     repeat_validation = validate and can_repeat_validation(auth_info)
+    if recovery_id and not repeat_validation:
+        raise ValueError("Only admin validations can resume a recovery")
     if validate and not repeat_validation:
         await _require_unused_validation(source, auth_info)
     personal = request.billing_source == "personal"
@@ -763,7 +766,10 @@ async def pip_to_bricks(request, auth_info, source=None, *, validate=False, vali
     validation_id = None
     archive = None
     if validate:
-        validation_id = str(uuid4() if repeat_validation else uuid5(NAMESPACE_URL, f"pip-validation:{source['id']}"))
+        if repeat_validation:
+            validation_id = recovery_id or str(uuid4())
+        else:
+            validation_id = str(uuid5(NAMESPACE_URL, f"pip-validation:{source['id']}"))
         bucket = generation_storage.client.storage.from_("generation-output")
         try:
             archive = await draft_archive(generation_storage, source)
