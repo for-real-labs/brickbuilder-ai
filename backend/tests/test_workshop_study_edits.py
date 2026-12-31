@@ -7,10 +7,12 @@ from pip_premium_chatgpt.engine import (
     car_library,
     features,
     ldraw,
+    physical,
     portfolio,
     repair,
     reviewed_build,
     study_edits,
+    study_tools,
 )
 from scripts.register_workshop_study import fingerprint, register
 
@@ -133,7 +135,32 @@ def test_new_registration_can_be_edited_and_replayed(tmp_path, monkeypatch):
         assert draft.report["study_adaptation"]["recolored"] == 1
         assert original[-1].color == 4 and draft.parts[3].color == 1
         assert not repair.construct(prefix + place + "\n" + place).ready()
+        start = prefix.splitlines()[0] + "\n"
+        # Replacing three of four placements keeps just the head as an anchor.
+        replaced = repair.construct(
+            start
+            + 'studyPlan("Main","replace","new lower body")\nstudyPart("3003",4,0,24,0)'
+        )
+        assert replaced.ready()
+        record = replaced.report["study_adaptation"]
+        assert (
+            record["retained"] == 1 and record["section_plan"]["Main"]["removed"] == 3
+        )
+        moved = repair.construct(
+            start
+            + 'studyPlan("head","adapt","raise")\nstudyShift("head",0,-24,0)\nstudyPart("3003",4,0,0,0)'
+        )
+        assert moved.ready() and original[-1].xyz[1] == 0
+        assert moved.report["study_adaptation"]["shifts"] == {"head": [0, -24, 0]}
+        fallback = repair.construct(start + 'studyColor("head",4,6,1)\n' + place)
+        assert fallback.parts[3].color == 1
         for bad in [
+            start + 'studyColor("head",4,6,16)\n' + place,
+            start + 'studyPlan("head","preserve","protect")\nstudyRemove(4)\n' + place,
+            start
+            + 'studyPlan("head","replace","new")\nstudyPlan("Main","replace","new")\n'
+            + place,
+            start + 'studyShift("wrong",0,24,0)\n' + place,
             prefix,
             prefix.replace(digest, "stale") + place,
             prefix + "studyRemove(0)",
@@ -185,3 +212,102 @@ def test_fit_retries_with_mount_failure_and_records_source(tmp_path, monkeypatch
     assert details["source"] == "test"
     assert phases == ["draft", "draft-fit-1"]
     assert [a["verified"] for a in details["attempts"]] == [False, True]
+
+
+geometry = pytest.mark.skipif(
+    not (ldraw.LIB / "parts/3001.dat").is_file(), reason="Needs LDraw"
+)
+
+
+@geometry
+@pytest.mark.parametrize("size,tire", [(0, "18977"), (48, "15413"), (56, "41897")])
+@pytest.mark.parametrize("side", ["L", "R"])
+def test_bearing_stacks_replay_on_a_deck(size, tire, side):
+    import numpy as np
+
+    from pip_premium_chatgpt.engine import parts
+
+    deck = ldraw.Instance("3035", 0, np.zeros(3), np.eye(3))
+    stack = study_tools.wheel(-10 if side == "R" else 10, 0, 0, side, size, 71)
+    assert tire in [part.part for part in stack]
+    report = physical.analyze([deck, *stack])[0]
+    assert report["exportable"] and report["assembly"]["replay_verified"]
+    assert report["wheel_sets"] == 1
+    assert all(p.color in parts.colors(p.part) for p in stack)
+
+
+@geometry
+def test_hinges_and_accessories_use_measured_mounts():
+    import numpy as np
+
+    from pip_premium_chatgpt.engine import parts
+
+    for kind, key in [("hinge", "tilt_hinges"), ("clip", "clip_hinges")]:
+        deck = ldraw.Instance("3035", 0, np.zeros(3), np.eye(3))
+        joint = study_tools.pair(kind, 0, 0, -24 if kind == "hinge" else -8, 30, 45)
+        report = physical.analyze([deck, *joint])[0]
+        assert report["exportable"] and report[key] == 1
+    blocked = study_tools.pair("clip", 0, 0, -8, 10, 45)
+    assert not physical.analyze([deck, *blocked])[0]["exportable"]
+    accessory = study_tools.mount("11089", min(parts.colors("11089")), 0, 0, 0, 0, 0)
+    report = physical.analyze(accessory)[0]
+    assert report["exportable"] and report["mechanical_connections"] == {"bar_stem": 1}
+    with pytest.raises(ValueError):
+        study_tools.mount("99999", 1, 1, 0, 0, 0, 0)
+    stock = study_tools.choices("curved wing")
+    assert stock.index("43712 ") < stock.index("3001 ")
+    wheel = study_tools.choices("car with a spare wheel")
+    assert "via tire" in wheel.splitlines()[0]
+    assert "via bar_socket" in study_tools.choices("a bar with a handle")
+
+
+def test_review_compares_source_and_target_only_for_edits(tmp_path, monkeypatch):
+    from pip_premium_chatgpt.engine import review
+
+    folder = tmp_path / "v1"
+    assert not review.source_comparison(folder)
+    source = tmp_path / "study-source.png"
+    source.touch()
+    monkeypatch.setattr(review, "image_block", lambda p, size: p)
+    instruction, image = review.source_comparison(folder)
+    assert image == source
+    assert "sections to rebuild" in instruction["text"]
+    assert "donor instead of the request" in instruction["text"]
+
+
+@geometry
+@pytest.mark.parametrize("tire", ["50861", "87414", "59895"])
+def test_flat_wheels_need_a_measured_hub(tire):
+    import numpy as np
+
+    deck = ldraw.Instance("3035", 0, np.zeros(3), np.eye(3))
+    stack = study_tools.mount(tire, 0, 0, -10, -8, -10, 0)
+    assert len(stack) == 3
+    report = physical.analyze([deck, *stack])[0]
+    assert report["exportable"] and report["assembly"]["replay_verified"]
+    assert report["mechanical_connections"]["tire"] == 1
+    assert not physical.analyze([deck, stack[0], stack[2]])[0]["exportable"]
+
+
+def test_repair_sites_keep_source_ids_after_large_cut():
+    import numpy as np
+
+    d = SimpleNamespace(
+        parts=[ldraw.Instance("3001", 0, np.zeros(3), np.eye(3))] * 2,
+        report={
+            "study_adaptation": {"original": 10, "removed": list(range(1, 10))},
+            "weak_links": [[0, 1, 7]],
+        },
+    )
+    message = adaptation.problem_sites(d, [])
+    assert "source 10" in message and "1=3001 addition" in message
+    assert "second stud" in message
+
+
+@geometry
+def test_shorter_beams_are_verified_before_being_offered():
+    model, _ = study_edits.base("perched-toucan")
+    graph = physical.analyze(model)[3]
+    options = list(study_tools.compact_roots(model, graph))
+    assert any("bill:" in line and "3020" in line for line in options)
+    assert not list(study_tools.compact_roots(model, [{} for _ in model]))
