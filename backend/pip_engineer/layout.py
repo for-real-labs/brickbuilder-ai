@@ -24,7 +24,7 @@ def column(parts, graph, anchor, branch):
     """Trace the round post back to its supporting plate. Reject shared risers."""
     moving = set(branch)
     j = anchor
-    while parts[j].part == "4073":
+    while parts[j].part in ("4073", "85861"):
         if j in moving or graph.degree(j) != 2 or parts[j].matrix[2, 1] < 0.999:
             return
         moving.add(j)

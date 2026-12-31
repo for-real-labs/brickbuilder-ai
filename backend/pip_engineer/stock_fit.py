@@ -1,0 +1,59 @@
+"""Fit inventory-built fans and pillars before optional paid comparisons."""
+
+import json
+
+from . import fanfit, layout, slender, wedge_fit
+from .fit import verify
+from .outline import outline
+from .workshop import instances
+
+
+def refine(workshop, source, photo):
+    info = json.loads((source / "parts.json").read_text())
+    counts = info["counts"]
+    fan = counts.get("3565", 0) >= 2 and "85861" in counts
+    if not fan and counts.get("3941", 0) < 11:
+        return
+    initial = outline(photo, source)
+    if not initial:
+        return
+    metrics = {source.name: initial["iou"]}
+    best = source
+
+    def consider(folder):
+        nonlocal best
+        if folder:
+            entry = outline(photo, folder)
+            if entry:
+                metrics[folder.name] = entry["iou"]
+                if entry["iou"] > metrics[best.name] + 0.001:
+                    best = folder
+
+    if fan:
+        script = source / (
+            "seated.py" if (source / "seated.py").exists() else "build.py"
+        )
+        result = workshop.runner.run(script.read_text())
+        if not result.error and result.build:
+            trial, edits = fanfit.optimize(
+                instances(result.build), info["joints"], photo, workshop=workshop
+            )
+            if edits and verify(workshop, source / "span-fit", trial, {"fan": edits}):
+                consider(source / "span-fit")
+        for i in range(2):
+            start = best
+            consider(layout.candidate(workshop, best, source / f"mount-fit-{i}", photo))
+            for j in range(2):
+                prior = best
+                consider(
+                    wedge_fit.candidate(
+                        workshop, best, source / f"tip-fit-{i}-{j}", photo
+                    )
+                )
+                if best == prior:
+                    break
+            if best == start:
+                break
+    consider(slender.candidate(workshop, best, source / "rail-fit", photo))
+    if best != source:
+        return best, metrics

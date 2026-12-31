@@ -126,8 +126,23 @@ def finish_accepted(workshop, root, photos, run, cap, data):
     from .fit import fit_candidates
 
     source = root / f"v{data['accepted']}"
+    if data.get("inventory"):
+        from .stock_fit import refine
+
+        selection = refine(workshop, source, photos[0])
+        if selection:
+            winner, metrics = selection
+            data["stock_fits"] = metrics
+            data["pose_folder"] = winner.name
+            data["pose_selected"] = True
+            data["pose_outline"] = outline(photos[0], winner)
+            (root / "model.ldr").write_bytes((winner / "model.ldr").read_bytes())
     if provider.spend(run) / provider.USD + 0.04 <= cap:
-        candidates = fit_candidates(workshop, source, photos[0])
+        candidates = (
+            []
+            if data.get("stock_fits")
+            else fit_candidates(workshop, source, photos[0])
+        )
         if candidates:
             select_pose(root, source, candidates, photos, run, cap, data)
         if (

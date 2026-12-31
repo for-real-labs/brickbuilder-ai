@@ -29,6 +29,15 @@ placement, scale, shape and pose. The report's `inventory_usage` records ID
 coverage and how many pieces also fit the original color and quantity counts.
 Omit the CSV for open-palette photo experiments. No set model is needed.
 
+For isolated subjects on transparent backgrounds, a validated inventory build
+can undergo local fitting even when no paid review fits the remaining budget.
+Pip matches rigid copies of its fan blade templates, compares alternative
+lengths and angles, then moves unshared pivot columns to nearby supporting
+studs. It can also try a narrower angled rail under the original cap of an
+independent cylinder stack. These proposals must pass workshop validation.
+If a fit improves the front outline, `stock_fits` records the measured
+silhouette overlap by revision. The score does not check colors or depth.
+
 Additional positional photos should show the same set. Engineer aims for $1.
 The default and maximum spend limit is $1.90 in Claude API calls, including analysis, design, edits and comparison. Compute and
 parts are excluded. The workshop reserves estimated input with a margin and the entire

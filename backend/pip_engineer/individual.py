@@ -13,16 +13,16 @@ from .surfaces import crossings
 from .workshop import instances
 
 
-def templates(workshop):
+def templates(workshop, *, leaf=False):
     lines = []
     for length in (6, 8, 10, 12):
         for side in (-1, 1):
-            for curved in (False, True):
-                lines.extend(
-                    [
-                        f"module('{length} {side} {int(curved)}')",
-                        f"plume({length},1,edge=2,side={side},curved={curved})",
-                    ]
+            for curved in (True,) if leaf else (False, True):
+                lines.append(f"module('{length} {side} {int(curved)}')")
+                lines.append(
+                    f"frond({length},1,edge=2,side={side})"
+                    if leaf
+                    else f"plume({length},1,edge=2,side={side},curved={curved})"
                 )
     result = workshop.runner.run("\n".join(lines))
     if result.error or not result.build:
@@ -49,7 +49,7 @@ def match_plume(group, models):
     return None
 
 
-def variants(group, models):
+def variants(group, models, *, reach=18):
     matched = match_plume(group, models)
     if not matched:
         return
@@ -60,7 +60,9 @@ def variants(group, models):
         if abs(n - length) > 4:
             continue
         for shape in (False, True):
-            for degrees in range(-18, 19, 6):
+            if (n, side, shape) not in models:
+                continue
+            for degrees in range(-reach, reach + 1, 6):
                 c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
                 rot = root.matrix @ np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
                 yield (

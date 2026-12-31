@@ -16,11 +16,12 @@ def part(pid, xyz):
     return Instance(pid, 272, np.array(xyz), np.array(frame(pitch=90)[1]))
 
 
-def test_column_moves_its_full_stack_and_rejects_shared_posts():
+@pytest.mark.parametrize("pivot", ["4073", "85861"])
+def test_column_moves_its_full_stack_and_rejects_shared_posts(pivot):
     ps = [
         part("3020", [0, 0, 0]),
-        part("4073", [0, 0, -8]),
-        part("4073", [0, 0, -16]),
+        part(pivot, [0, 0, -8]),
+        part(pivot, [0, 0, -16]),
         part("3710", [30, 0, -24]),
     ]
     graph = nx.path_graph(4)

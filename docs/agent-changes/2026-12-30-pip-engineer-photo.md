@@ -152,6 +152,12 @@ For [10331](https://v2.bricklink.com/en-us/catalog/set/10331-1/inventory), I map
 
 A separate developer-guided refinement of the exploratory script passed with 1,245 pieces, 27 listed IDs and 670 steps at 75.82% overlap. A pointed feather variant reached 75.66% with 1,208 pieces, 30 listed IDs and 642 steps. All three exports have zero unlisted IDs. The staged designs still require human decisions. The score covers silhouette only. Physical strength, exact appearance and reproducibility on other subjects remain unverified.
 
+## Automatic fitting of inventory builds
+
+I replayed the unchanged last strict Python draft through the updated workshop and local fitting path with paid review disabled. The 964-piece repaired starting point scored 50.98% centered silhouette overlap. Changing paired blade lengths and angles raised it to 62.55%. Moving unshared 85861 pivot columns and refining angles in two passes reached 73.24%. A thinner angled rail scored 72.77%, so the fitter retained the straight supports. The separate experiment with higher display columns also scored worse.
+
+The local selection has 932 placements, 519 replayed instruction steps and 31 distinct IDs, all listed. Only 275 placements also match the original color and quantity limits. The final LDraw export matched the independently tested fit byte for byte. I checked the offline viewer and comparison page. No additional Anthropic calls were used. This isolates the local repair and fitting changes on an existing draft. A fresh design loop, other subjects and physical construction remain unverified. Tall straight reeds and gaps at the wings are still visible.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

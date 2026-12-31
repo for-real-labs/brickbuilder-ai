@@ -6,6 +6,7 @@ from itertools import combinations, product
 from time import monotonic
 
 import numpy as np
+from PIL import Image
 
 from pip_premium_chatgpt.engine.render import render
 
@@ -95,12 +96,18 @@ def optimize(parts, pairs, photo, seconds=32, workshop=None):
     def view(items):
         return bits(render(items, VIEW, SIZE, aa=1, framing=parts, bg=None, threads=1))
 
-    base = view(fixed)
+    leaves = any(parts[i].part == "3565" for i in moving)
+    if leaves:
+        base_view = render(fixed, VIEW, SIZE, aa=1, framing=parts, bg=None, threads=1)
+        goal = bits(register_height(target, base_view))
+        base = bits(base_view)
+    else:
+        base = view(fixed)
     low, high = bounds(fixed)
     options = {}
     angles = {}
     params = {}
-    models = templates(workshop) if workshop else {}
+    models = templates(workshop, leaf=leaves) if workshop else {}
     for a, indices in groups.items():
         options[a] = {}
         params[a] = {}
@@ -113,9 +120,9 @@ def optimize(parts, pairs, photo, seconds=32, workshop=None):
             options[a][degrees] = option
             params[a][degrees] = (degrees, 0)
         for (length, degrees, curved), pieces in variants(
-            [parts[i] for i in indices], models
+            [parts[i] for i in indices], models, reach=30 if leaves else 18
         ):
-            if not curved or length > 10:
+            if not curved or (length > 10 and not leaves):
                 continue
             key = len(options[a]) + 31
             options[a][key] = make_pose(pieces, view)
@@ -214,3 +221,22 @@ def optimize(parts, pairs, photo, seconds=32, workshop=None):
     return [p for p in result if p is not None], {
         a: params[a][d] for a, d in chosen.items() if d
     }
+
+
+def register_height(target, fixed):
+    """Anchor the camera to the stationary structure while fitting lateral spans."""
+    ref = target.getchannel("A").getbbox()
+    box = fixed.getchannel("A").getbbox()
+    if not ref or not box:
+        return target
+    x, y, r, b = ref
+    h = box[3] - box[1]
+    w = round((r - x) * h / (b - y))
+    if h < target.height * 0.55 or not 0 < w <= target.width:
+        return target
+    out = Image.new("RGBA", target.size)
+    out.paste(
+        target.crop(ref).resize((w, h), Image.Resampling.LANCZOS),
+        ((target.width - w) // 2, box[1]),
+    )
+    return out
