@@ -155,12 +155,16 @@ def draft(design, items, retry=False):
     from . import adaptation, provider
 
     system = instructions()
+    commands = "the four figure commands"
+    if message := getattr(design, "assembly_guidance", ""):
+        system += "\nAdditional authorized figure command. " + message
+        commands += " and graft"
     design.sys = system
     (design.path / "figure-system.txt").write_text(system)
     items = [
         *items,
         provider.say(
-            "Design the requested character on the supplied editable donor. Only use the four figure commands. Use the requested identity, not an incidental reference subject. User request: "
+            f"Design the requested character on the supplied editable donor. Only use {commands}. Use the requested identity, not an incidental reference subject. User request: "
             + design.o.prompt
         ),
     ]

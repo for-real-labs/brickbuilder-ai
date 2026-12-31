@@ -42,7 +42,7 @@ def redact(reason):
 
 async def send(row):
     key = hashlib.sha256(row['incident'].encode()).hexdigest()
-    recipient = (VALIDATION_ADMIN_EMAIL if row['subject'] in (PIP_PREVIEW_FAILURE, PIP_VALIDATION_SUCCESS)
+    recipient = (VALIDATION_ADMIN_EMAIL if row['subject'] in (PIP_PREVIEW_FAILURE, PIP_VALIDATION_SUCCESS, "Pip assembly review")
                  else 'jake@brickbuilder.ai')
     message = {'from': 'BrickBuilder <no-reply@info.brickbuilder.ai>', 'to': [recipient],
                'subject': 'BrickBuilder: ' + row['subject'], 'text': email_detail(row)}
@@ -100,7 +100,15 @@ def start_owner_alert_worker(client):
         return None
 
     async def run():
+        next_digest = 0
         while True:
+            now = asyncio.get_running_loop().time()
+            if now >= next_digest:
+                next_digest = now + 900
+                try:
+                    await execute_query(client.rpc("queue_pip_assembly_digest", {}))
+                except Exception as exc:
+                    logger.warning("Assembly digest unavailable (%s)", type(exc).__name__)
             try:
                 if await deliver_one(client):
                     continue
