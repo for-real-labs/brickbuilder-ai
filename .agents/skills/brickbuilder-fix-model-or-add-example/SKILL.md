@@ -79,4 +79,4 @@ Finish with a concise summary of **what was actually added or updated**. Name th
 
 ## Maintain this skill
 
-Whenever changing this skill, its app metadata, scripts or reference files, update the **BrickBuilder Fix Model or Add Example** section in the root [README](../../../README.md#brickbuilder-fix-model-or-add-example) in the same change. Keep its trigger, examples, approval rules, saved outputs, setup and verification accurate. Run the skill creator's `quick_validate.py` and the relevant backend tests.
+Whenever changing this skill, its app metadata, scripts or reference files, update the [skill README](README.md) in the same change. Keep its trigger, examples, approval rules, saved outputs, setup and verification accurate. Run the skill creator's `quick_validate.py` and the relevant backend tests.

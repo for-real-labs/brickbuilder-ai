@@ -1363,16 +1363,15 @@ it('locks new free-trial builds to All parts', async () => {
 });
 
 
-it('places loading credits before the Pip lab link and Tools in local development', () => {
+it('places loading credits immediately before Tools, without a GitHub button or plans banner', () => {
   authSettings.user = { id: 'builder' };
   billingSettings.enabled = true;
   const container = document.createElement('div');
   container.innerHTML = renderToStaticMarkup(<LandingPage />);
   expect(container.querySelector('.landing-header-brand .credit-balance')).toBeNull();
   expect(container.querySelector('nav .credit-balance')).not.toBeNull();
-  const lab = container.querySelector('nav .credit-balance')?.nextElementSibling;
-  expect(lab?.getAttribute('href')).toBe('/pip-lab');
-  expect(lab?.nextElementSibling?.querySelector('[aria-label="Tools"]')).not.toBeNull();
+  expect(container.querySelector('nav .credit-balance')?.previousElementSibling?.getAttribute('href')).toBe('/pip-lab');
+  expect(container.querySelector('nav .credit-balance')?.nextElementSibling?.querySelector('[aria-label="Tools"]')).not.toBeNull();
   expect(container.querySelector('.credit-count')?.textContent).toBe('…');
   expect(container.querySelector('.credit-nudge')).toBeNull();
 });
