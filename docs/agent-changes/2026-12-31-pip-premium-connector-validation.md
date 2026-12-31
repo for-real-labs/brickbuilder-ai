@@ -1,0 +1,30 @@
+# Pip Premium · Check articulated connectors in their local frames
+
+- **Date** 2026-12-31
+- **Agent** Pip Premium (`pip-premium`)
+
+## What changed
+
+- Check measured pairs in the receiver's frame against both meshes and the signed withdrawal direction. Recognize hollow stud pairs, center tubes and additional bracket seats. Count an existing signed stud and its matching reverse seat once.
+- Allow a Technic brick to support ordinary studs without a wheel. Check wheel components separately. Use the inverted bracket's foot and upright lip for clearance.
+- Measure flat sole contact for feet placed by angled joints. Reject penetration, point or line contact and inadequate balance.
+
+## Why
+
+The old checks missed real clutch points on mixed mechanical and stud connections. An incomplete neck graph prevented an otherwise connected assembly from replaying. Bounding boxes also included empty space around an inverted bracket.
+
+## What stayed the same
+
+The agent ID, supplier palette, pricing, generation limits and other agents are unchanged. A measured pose still needs capture, clearance and a connected replay. No new model has been registered.
+
+## Results
+
+One local 707-piece adaptation passed physical validation, inventory matching, saved replay and the frontend reader. The guide covered 550 steps including 31 joins. A regression exposed a duplicate stud on a previous 516-piece assembly. Correcting it preserved its 562 ordinary stud contacts. No paid generations were run.
+
+## Not verified
+
+Digital contact tests do not measure plastic flex, friction or torque. No physical build, production deployment or live generation was tested.
+
+## Where it lives
+
+See `backend/pip_premium_chatgpt/engine/` in `articulated.py`, `engagement.py`, `physical.py` and `oriented.py`. The relative fits in `data/connector_fits.json` use measured and adjusted connector poses from [Medieval Dragon 31161](https://library.ldraw.org/omr/sets/5814) by Philippe Hurbain (Philo), OMR preparation by technicbasics, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tests live in `backend/tests/test_workshop_articulated.py`.

@@ -11,14 +11,18 @@ from itertools import product
 
 import numpy as np
 
-from . import backfill, contact, engagement, mechanical, parts
+from . import backfill, contact, engagement, ldraw, mechanical, parts
 from .paths import DATA
 
 
-@cache
 def fixtures(*, seated=False):
     """Each collection uses the same mesh, capture and release tests."""
     name = "seated_fits.json" if seated else "articulated_fits.json"
+    return _index(name)
+
+
+@cache
+def _index(name):
     index = defaultdict(list)
     for row in json.loads((DATA / name).read_text()):
         index[row["host"]].append(row)
@@ -35,7 +39,11 @@ def matches(model):
         for cell in product(*cells):
             buckets[obj.part, cell].append(i)
     for i, obj in enumerate(model):
-        for fit in (*fixtures().get(obj.part, ()), *fixtures(seated=True).get(obj.part, ())):
+        for fit in (
+            *fixtures().get(obj.part, ()),
+            *fixtures(seated=True).get(obj.part, ()),
+            *_index("connector_fits.json").get(obj.part, ()),
+        ):
             origin = obj.xyz + obj.matrix @ fit["offset"]
             candidates = buckets.get(
                 (fit["part"], tuple(np.rint(origin).astype(int))), ()
@@ -65,11 +73,28 @@ def compound(model):
     # The ball and the shaft may both be occupied. A single-host catalog
     # chain cannot represent a hub carried by an articulated axle.
     numbers = {p.part for p in model}
-    if "14704" not in numbers or not ({"22484", "98585"} & numbers):
+    compound_hub = "14704" in numbers and not numbers.isdisjoint({"22484", "98585"})
+    if not compound_hub and not any(
+        host in numbers and any(row["part"] in numbers for row in rows)
+        for host, rows in _index("connector_fits.json").items()
+    ):
         return {}
     if not all(np.isfinite(p.xyz).all() and np.isfinite(p.matrix).all() for p in model):
         raise ValueError("Non-finite transform")
     joints = dict(matches(model))
+    if any(
+        fit in _index("connector_fits.json").get(model[a].part, ())
+        for (a, _), fit in joints.items()
+    ):
+        # Never route an unrelated mandatory assembly through a stud-only
+        # check just because another section contains a signed connector.
+        required = parts.TILTS | parts.HINGES | parts.ROLLING | parts.BALLS.keys() | {
+            "14418", "3679", "3680", "60470a", "60594", "60607", "87747"
+        }
+        linked = {i for pair in joints for i in pair}
+        if any(p.part in required and i not in linked for i, p in enumerate(model)):
+            return {}
+        return joints
     for (a, b), fit in joints.items():
         if fit["kind"] == "ball" and (
             any(
@@ -90,10 +115,26 @@ def sites(number):
     """Additional mating surfaces on parts whose stock mount uses another face."""
     profile = parts.profile(number)
     studs, holes = list(profile.studs), list(profile.sockets)
-    if number in {"61252", "15070", "2454", "14704"}:
+    if number in {"61252", "15070", "2454", "14704", "4081b"}:
         for x in (-10, 10) if number in {"2454", "14704"} else (0,):
             studs.append((x, 0, 0, 0, -1, 0))
             holes.append((x, 120 if number == "2454" else 8, 0))
+    elif number in {"3660", "3665a"}:
+        # The hollow studs on the overhang start four LDU below the seating
+        # plane and use a double-height stud2a primitive. The rim is at -4.
+        studs = profile.studs.copy()
+        studs[(studs[:, 1] == 4) & (studs[:, 2] == -20), 1] = 0
+    elif number == "79389":
+        studs = list(ldraw.geometry(number).studs)
+        holes = [(0, 8, 0)]
+    elif number == "89678":
+        studs = list(ldraw.geometry(number).studs)
+    elif number in {"15456", "14419", "48171"}:
+        # Mechanical profiles describe the ball. The plate also has ordinary
+        # top studs and matching seats one plate below each stud.
+        studs = list(ldraw.geometry(number).studs)
+        depth = 24 if number == "48171" else 8
+        holes = [(x, depth, z) for x, _, z, *_ in studs]
     elif number in {"2654a", "11203"}:
         studs.extend((x, 0, z, 0, -1, 0) for x in (-10, 10) for z in (-10, 10))
     elif number == "4595":
@@ -107,11 +148,24 @@ def sites(number):
         holes.append((0, 8, 0))
     elif number == "22385":
         holes.append((0, 8, 10))
+    if number in {"3022", "15456"}:
+        # A jumper stud also seats in the central underside tube.
+        holes = [*holes, (0, 8, 0)]
     return np.asarray(studs).reshape(-1, 6), np.asarray(holes).reshape(-1, 3)
 
 
 def keyed(point, axis):
     return tuple(np.rint(np.r_[point, axis] * 10000).astype(int))
+
+
+def socket_frames(obj, holes):
+    for hole in holes:
+        yield obj.xyz + obj.matrix @ hole, -obj.matrix[:, 1]
+    if obj.part == "41682":
+        # The centered flange also has a two-stud seat perpendicular to
+        # the four sockets on the main face.
+        for x in (-10, 10):
+            yield obj.xyz + obj.matrix @ [x, -10, 4], -obj.matrix[:, 2]
 
 
 def connect(model, joints, issue):
@@ -125,11 +179,11 @@ def connect(model, joints, issue):
             if key in studs:
                 issue("double_stud", i, studs[key])
             studs[key] = i
-        for hole in holes:
-            key = keyed(obj.xyz + obj.matrix @ hole, -obj.matrix[:, 1])
+        for point, direction in socket_frames(obj, holes):
+            key = keyed(point, direction)
             if key in sockets:
                 issue("double_socket", i, sockets[key])
-            sockets[key] = i
+            sockets[key] = i, direction
 
     def link(a, b, direction, weight):
         adj[a][b] += weight
@@ -137,9 +191,15 @@ def connect(model, joints, issue):
         pulls[a, b] = direction.round(7)
 
     for key in studs.keys() & sockets.keys():
-        a, b = studs[key], sockets[key]
+        a, (b, d) = studs[key], sockets[key]
         if a != b:
-            d = -model[b].matrix[:, 1]
+            # A signed stud fit can describe the same seat in the reverse
+            # frame. Count that clutch only once, retaining its saved pull.
+            fit = joints.get((b, a))
+            if fit and fit["kind"] == "stud" and np.allclose(
+                model[b].matrix @ fit["pull"], -d, atol=1e-7, rtol=0
+            ):
+                continue
             if b not in adj[a] and not engagement.stud_fit(model[a], model[b], d):
                 issue("unverified_stud_fit", a, b)
                 continue
@@ -153,6 +213,31 @@ def connect(model, joints, issue):
         single = fit["kind"] in ("insert", "stem", "center", "stud", "back", "stud_pin")
         link(a, b, model[a].matrix @ fit["pull"], 1 if single else 2)
     return adj, pulls
+
+
+def ground_contacts(model, anchors, ground, issue):
+    """Measure a common support plane for feet located by angled joints."""
+    points = []
+    for i, obj in enumerate(model):
+        mesh = ldraw.geometry(obj.part).faces.reshape(-1, 3)
+        heights = mesh @ obj.matrix[1] + obj.xyz[1]
+        if heights.max() > ground + 0.005:
+            issue("ground_interference", i)
+        if i not in anchors:
+            continue
+        sole = mesh[np.abs(heights - ground) <= 0.005] @ obj.matrix.T + obj.xyz
+        footprint = np.unique(sole[:, [0, 2]], axis=0)
+        if len(footprint) < 3:
+            issue("unsupported_ground_pose", i)
+            continue
+        center = footprint.mean(axis=0)
+        # An edge or a point is not a flat foot. Inset the measured contact
+        # polygon instead of using the corners of the rotated bounding box.
+        if np.linalg.matrix_rank(footprint - center, tol=0.005) < 2:
+            issue("unsupported_ground_pose", i)
+            continue
+        points.extend(map(tuple, center + 0.6 * (footprint - center)))
+    return points
 
 
 def analyze(model, joints, planning, replay):
@@ -203,6 +288,7 @@ def analyze(model, joints, planning, replay):
                 "11203",
                 "14704",
                 "61252",
+                "79389",
             }:
                 issue("missing_backfill_support", i)
 
@@ -220,10 +306,11 @@ def analyze(model, joints, planning, replay):
         normals,
         issue,
     )
-    for i in anchors:
-        root = model[i]
-        if i in turned or np.max(abs(root.xyz - root.xyz.round())) > 0.001:
-            issue("unsupported_ground_pose", i)
+    if any(i in turned or np.max(abs(model[i].xyz - model[i].xyz.round())) > 0.001 for i in anchors):
+        points = ground_contacts(model, set(anchors), ground, issue)
+        margin = min(margin, physical.hull_margin(points, center))
+        if margin < 0.05:
+            issue("insufficient_ground_contact")
     weak = physical.bridges(adj) if len(groups) == 1 else []
     surfaces = plan = None
     order = []

@@ -583,7 +583,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         if p.part != "3700":
             continue
         if abs(p.matrix[0, 2]) < 0.99:
-            issue("bearing_axis", i)
+            # A stud-mounted Technic brick can have an unused hole.
             continue
         for d in ["R", "L"]:
             for size in (0, *RIMS_BY_SIZE):
@@ -641,7 +641,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 mechanical.profile(p.part)
                 mechanical_parts.add(i)
                 continue
-        if p.part in ROLLING | {"3700"} and i not in rolling:
+        if p.part in ROLLING and i not in rolling:
             issue("incomplete_wheel", i)
         if p.part == "3679" and i not in turntables:
             issue("missing_turntable_base", i)
@@ -723,6 +723,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         or p.part in BALLS
         or p.part == "14418"
         or p.part in BRACKETS
+        or p.part == "36840"
         or p.part in HINGES
         or p.part in FAIRINGS
         or p.part

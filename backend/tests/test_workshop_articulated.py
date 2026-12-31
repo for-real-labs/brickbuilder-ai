@@ -75,3 +75,103 @@ def test_flex_is_limited_to_its_receiver(model):
     )
     assert contact.joint_crossing(a, child, ((0, 4, -20), (0, 0, 1), (8, 8.1, 0))) == 1
     assert contact.joint_crossing(a, child, ((0, 4, 0), (0, 0, 1), (8, 8.1, 0))) == 2
+
+
+def brick(number, xyz, rotation=None):
+    return ldraw.Instance(
+        number, 4, np.array(xyz, dtype=float), np.eye(3) if rotation is None else rotation
+    )
+
+
+@pytest.mark.parametrize("quarter", [0, 1])
+def test_technic_brick_can_be_structural(quarter):
+    rotation = np.linalg.matrix_power(np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]]), quarter)
+    model = [brick("3023b", [0, 0, 0], rotation), brick("3700", [0, -24, 0], rotation)]
+    report = physical.analyze(model)[0]
+    assert report["exportable"] and report["wheel_sets"] == 0
+    wheel = brick("18977", [0, 0, 140])
+    broken = physical.analyze([*model, wheel], planning=False)[0]
+    assert "incomplete_wheel" in {error[0] for error in broken["errors"]}
+
+
+def test_inverted_bracket_clearance_and_lip():
+    model = [
+        brick("3023b", [0, 0, 0]),
+        brick("36840", [-10, -8, 0]),
+        brick("36840", [10, -8, 0]),
+        brick("3004", [0, -32, 0]),
+    ]
+    assert physical.analyze(model)[0]["exportable"]
+    # Shift the brick into the upright lip without entering the foot.
+    model[-1].xyz[2] -= 4
+    errors = physical.analyze(model, planning=False)[0]["errors"]
+    assert any(reason == "collision" for reason, *_ in errors)
+
+
+@pytest.mark.parametrize("number,angle", [("47455", 1), ("47455", -1), ("15456", 190), ("14419", 105)])
+def test_signed_pin_and_socket_replay(number, angle, tmp_path):
+    from pip_premium_chatgpt.engine import audit, build, export
+
+    base = [brick("3031", [0, 8, -30]), brick("3023b", [0, 0, 0])]
+    if number == "47455":
+        host = brick("3700", [0, -24, 0])
+        r = np.array([[0, angle, 0], [0, 0, angle], [1, 0, 0]])
+        leaf = brick(number, [0, -14, -30], r)
+    else:
+        host = brick("14704", [0, -8, 0])
+        c, s = np.cos(np.radians(angle)), np.sin(np.radians(angle))
+        r = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+        ball = [0, 4, -40] if number == "15456" else [-30, 4, 0]
+        leaf = brick(number, np.array([0, -4, -20]) - r @ ball, r)
+    model = [*base, host, leaf]
+    report, _, order, _ = physical.analyze(model)
+    assert report["exportable"] and report["surfaces"]["mechanical_fits"] == 1
+    draft = build.Draft(model, report, order, [], report, model)
+    export.export(draft, tmp_path, size=160)
+    audit.verify(tmp_path)
+    assert not articulated.compound([host, replace(leaf, xyz=leaf.xyz + 0.01)])
+    if number == "47455":
+        # A plate under the pin obstructs its collar.
+        blocked = [brick("3031", [0, 0, -30]), host, leaf]
+        errors = physical.analyze(blocked, planning=False)[0]["errors"]
+        assert any(reason == "surface_collision" for reason, *_ in errors)
+
+
+def test_connector_fixtures_require_capture_and_exact_alignment():
+    for host, rows in articulated._index("connector_fits.json").items():
+        for row in rows:
+            a = brick(host, [0, 0, 0])
+            b = brick(row["part"], row["offset"], np.reshape(row["rotation"], (3, 3)))
+            assert articulated.compound([b, a]) == {(1, 0): row}
+            assert not articulated.compound([a, replace(b, xyz=b.xyz + 0.1)])
+            assert not articulated.compound([a, b, brick("3937", [60, 0, 0])])
+            assert not engagement.verify(
+                host, b.part, row["kind"], tuple(b.xyz + 100), tuple(b.matrix.flat), tuple(row["pull"])
+            )
+
+
+@pytest.mark.parametrize("plate", ["3022", "15456"])
+def test_center_tube_on_jumper(plate):
+    base = brick("18674", [0, 0, 0])
+    cap = brick(plate, [0, -8, 0])
+    errors = []
+    adj, _ = articulated.connect([base, cap], {}, lambda *e: errors.append(e))
+    assert not errors and adj[0][1] == 1
+    cap.xyz[0] += 1
+    adj, _ = articulated.connect([base, cap], {}, lambda *e: errors.append(e))
+    assert not adj[0]
+
+
+def test_fractional_ground_needs_a_flat_sole():
+    foot = brick("3022", [0.5, 0, 0])
+    errors = []
+    issue = lambda *args: errors.append(args)
+    assert articulated.ground_contacts([foot], {0}, 8, issue)
+    assert not errors
+    articulated.ground_contacts([foot], {0}, 7.9, issue)
+    assert ("ground_interference", 0) in errors
+    c = np.sqrt(0.5)
+    foot.matrix = np.array([[c, -c, 0], [c, c, 0], [0, 0, 1]])
+    errors.clear()
+    assert not articulated.ground_contacts([foot], {0}, 28 * c, issue)
+    assert errors == [("unsupported_ground_pose", 0)]
