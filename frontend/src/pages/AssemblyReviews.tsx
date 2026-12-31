@@ -57,7 +57,7 @@ export default function AssemblyReviews() {
   const { session, loading } = useAuth();
   if (loading) return null;
   if (!session) return <Navigate replace to="/login" />;
-  if (session.user.email?.toLowerCase() !== "jakejohnson3700@gmail.com")
+  if (session.user?.email?.toLowerCase() !== "jakejohnson3700@gmail.com")
     return <Navigate replace to="/" />;
   return <ReviewQueue />;
 }

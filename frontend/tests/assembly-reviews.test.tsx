@@ -28,8 +28,8 @@ vi.mock("../src/components/ThreeLDRViewer", () => ({
     <pre>{modelContent}</pre>
   ),
 }));
-async function open(email: string) {
-  auth.mockReturnValue({ session: { user: { email } } });
+async function open(email?: string) {
+  auth.mockReturnValue({ session: { user: email ? { email } : undefined } });
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () =>
     root.render(
@@ -47,11 +47,14 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.clearAllMocks();
 });
-it("does not request candidates for another user", async () => {
-  await open("other@example.com");
-  expect(document.body.textContent).toContain("Home");
-  expect(api).not.toHaveBeenCalled();
-});
+it.each([undefined, "other@example.com"])(
+  "blocks review access for %s",
+  async (email) => {
+    await open(email);
+    expect(document.body.textContent).toContain("Home");
+    expect(api).not.toHaveBeenCalled();
+  }
+);
 it("only approves the reviewed version after an explicit click", async () => {
   const row = {
     id: "abc",
