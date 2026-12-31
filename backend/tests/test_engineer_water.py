@@ -41,3 +41,17 @@ def test_preserves_occupied_water_and_unrelated_surfaces():
     assert rebuild(parts, [(len(parts) - 2, len(parts) - 1)]) is parts
     dry = [replace(p, color=4) if p.color == 43 else p for p in parts]
     assert rebuild(dry, []) is dry
+
+
+def test_separate_blue_plate_layer_can_carry_pool():
+    ps = example(Workshop(), 0.5)
+    ps = [
+        replace(p, section="bed", color=321)
+        if p.section == "foundation" and p.xyz[1] == -40
+        else p
+        for p in ps
+    ]
+    deck = next(i for i, p in enumerate(ps) if p.section == "bed")
+    assert rebuild(ps, [(deck, len(ps) - 2)]) is not ps
+    ps[deck] = replace(ps[deck], color=4)
+    assert rebuild(ps, [(deck, len(ps) - 2)]) is ps

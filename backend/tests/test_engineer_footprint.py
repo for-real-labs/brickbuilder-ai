@@ -115,3 +115,60 @@ fairing(-.5,2,-1,321,wide=True)
     target = tmp_path / "panel"
     assert shells.candidate(w, src, target) == target
     assert json.loads((target / "parts.json").read_text())["counts"]["45705"] == 1
+
+
+@meshes
+@pytest.mark.parametrize(
+    "query,position",
+    [("6x10 STUDS 4x2", "2.5,2,8.5,0"), ("10x6 STUDS 2x4", "8.5,2,2.5,90")],
+)
+def test_offset_grid_mount_replays_on_sheet(query, position):
+    from pip_engineer.fixtures import mounting_notes
+
+    notes = mounting_notes(footprint.searches("FIND " + query), Workshop())
+    assert position in notes["45705"]
+    assert "put('3001'" in notes["45705"]
+    assert "put('45705'" in notes["45705"]
+
+
+@meshes
+def test_flat_tiles_and_unverified_mounts_are_not_recommended():
+    from pip_engineer.fixtures import mounting_notes, probes
+    from pip_engineer.workshop import Review
+
+    assert not list(probes("3795", 0))
+
+    class Reject:
+        def review(self, code, folder):
+            return Review("invalid")
+
+    assert not mounting_notes({"45705": "at yaw 0"}, Reject())
+
+
+@meshes
+def test_mold_replaces_only_a_free_surface(tmp_path):
+    from pip_engineer import skin_fit
+    from pip_engineer.fixtures import mounting_notes
+    from pip_engineer.workshop import instances
+
+    w = Workshop()
+    source = tmp_path / "source"
+    code = """module('deck')
+sheet([(x,z) for x in range(6) for z in range(10)],4,0,layers=2)
+for z in range(10):
+    put('3666',4,2.5,2,z)
+"""
+    review = w.review(code, source)
+    assert review.guide, review.feedback
+    notes = mounting_notes(footprint.searches("FIND 6x10 STUDS 4x2"), w)
+    dest = tmp_path / "mold"
+    assert skin_fit.candidate(w, source, dest, notes) == dest
+    assert json.loads((dest / "parts.json").read_text())["counts"]["45705"] == 1
+    # An attachment carried by the outermost course must not be stripped off.
+    kit = instances(w.runner.run(notes["45705"]).build)
+    decorated = instances(
+        w.runner.run(code + "module('ornament')\nput('3024',0,0,3,0)").build
+    )
+    pairs = json.loads((source / "parts.json").read_text())["joints"]
+    pairs.append([len(decorated) - 11, len(decorated) - 1])
+    assert not list(skin_fit.options(decorated, pairs, kit))

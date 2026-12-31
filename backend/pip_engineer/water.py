@@ -35,13 +35,31 @@ def layers(parts, pairs):
     surface, count = blue.most_common(1)[0]
     if count < 16 or surface == base:
         return None
-    foot = [p for p in parts if p.section == base]
+    # A separate plate layer can carry the entire display above a four-plate base.
+    foundation = {base}
+    upper = {
+        parts[j].section
+        for i, j in pairs
+        for i, j in ((i, j), (j, i))
+        if parts[i].section == surface and parts[j].section not in (surface, base)
+    }
+    if len(upper) == 1:
+        deck = [p for p in parts if p.section in upper]
+        if len(deck) >= 12 and all(
+            p.part in PLATES.values()
+            and p.matrix[1, 1] > 0.999
+            and p.color in (41, 43, 321, 322)
+            and p.xyz[1] == -40
+            for p in deck
+        ):
+            foundation.update(upper)
+    foot = [p for p in parts if p.section in foundation]
     field = [p for p in parts if p.section == surface]
     if sum(p.color == 47 for p in field) < 16:
         return None
     stock = set(PLATES.values()) | set(TILES.values())
     if any(
-        p.color != 0
+        (p.section == base and p.color != 0)
         or p.matrix[1, 1] < 0.999
         or p.part not in stock | {"2577", "30565", "6003", "6162"}
         or not -40 <= p.xyz[1] <= -8
@@ -49,8 +67,8 @@ def layers(parts, pairs):
     ):
         return None
     if any(
-        p.color not in (0, 15, 41, 43, 47, 212, 321, 322)
-        or p.part not in stock | {"11477", "54200", "4073", "3005", "6141"}
+        p.color not in (0, 15, 41, 43, 47, 212, 272, 321, 322)
+        or p.part not in stock | {"11477", "54200", "4073", "3005", "6141", "4589"}
         or p.matrix[1, 1] < 0.999
         or not -104 <= p.xyz[1] <= -40
         for p in field
@@ -58,7 +76,7 @@ def layers(parts, pairs):
         return None
     for i, j in pairs:
         sections = {parts[i].section, parts[j].section}
-        if surface in sections and not sections <= {surface, base}:
+        if surface in sections and not sections <= foundation | {surface}:
             return None
     lo, hi = bounds(foot)
     limits = lo.min(0), hi.max(0)
@@ -79,10 +97,10 @@ def layers(parts, pairs):
     phase = (tile.xyz / 20) % 1
     x = np.floor(mid[0] - phase[0] + 0.5) + phase[0]
     z = np.floor(mid[2] - phase[2] + 0.5) + phase[2]
-    other = [p for p in parts if p.section not in (base, surface)]
+    other = [p for p in parts if p.section not in foundation | {surface}]
     if not other:
         return None
-    return foot[0], tile, x, z, other
+    return next(p for p in foot if p.section == base), tile, x, z, other
 
 
 def rebuild(parts, pairs):

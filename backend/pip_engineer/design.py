@@ -46,7 +46,7 @@ between overlapping layers, and keep risers clear of neighboring blades. Use var
 tighter overlap at roots. Clad the exposed support studs with smooth tiles and curved slopes.
 blade(length,color,f=world,edge=379,side=1,hooked=False) for broad tapered shells with a curved claw under the tip. Length 10 or 12, extends along +x, three rows toward side ±1, pivot lift >=3. Use hooked=True for a swept 40379 tail under the shell when the photo shows long curved tips. Leave room below and behind the hook.
 plume(length,color,f=world,edge=71,side=1,curved=False) wider sculpted vane with three stud rows z=0,side,
-2*side. Extends one plate below its mount beyond x=1. Use for dense natural fans. On a sideways
+2*side. Use only lengths 6,8,10,12 (including after arithmetic). Extends one plate below its mount beyond x=1. Use for dense natural fans. On a sideways
 panel, fan outward from the outermost column of studs, two studs between roots, alternating
 between outer column at lift=2 and one stud inboard at lift=9. Use side=-1 for rightward,
 side=1 for leftward fans (accent below). Shorten successive blades to match the visible tips. Use curved=True to mount a projecting
@@ -70,7 +70,7 @@ one brick leaning right 22 degrees. Returns top stud frame. Example T=bend(x,y,z
 put('4032a',70,-.5,0,.5,f=T) starts a wider cylinder. Add 3941 cylinders, 30367 dome, 59900 tip.
 deck=dais(rx,rz,color,f=world) makes a smooth rounded rectangular 5-plate display base from
 -rx..rx and -rz..rz with real quarter-circle corners. rx,rz integers 6..18. Returns list of (x,z)
-stud centers at y=5. Excellent display plinth. Leave mounting studs free when tiling deck.
+local stud centers at y=5. For f=frame(x=0.5,z=0.5) iterate for cx,cz in deck then x,z=cx+0.5,cz+0.5 before world-space tests and placement. Leave mounting studs free when tiling deck.
 H=tilt(x,y,z,angle,color,f=world) puts a 3937/3938 hinge on studs x±0.5,z at y, returning the
 moving top frame with studs x=±0.5,z=0. Use -23 or -45. Pitch -23 lowers the +Z end. To achieve an upturned
 profile pointing right, use bank with positive angle. For clearance, elevate

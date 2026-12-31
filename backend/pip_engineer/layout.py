@@ -231,6 +231,18 @@ def fit_islands(parts, pairs, score, deadline):
                 and graph.degree(i) == 1
                 and any(np.allclose(p.xyz, pt + delta - [0, 8, 0]) for pt in sockets)
             }
+            # Identical cylinders have coincident faces, invisible to a transverse mesh test.
+            if any(
+                i not in group
+                and i not in omit
+                and p.part == "3062b"
+                and any(
+                    np.linalg.norm(p.xyz + [0, 24, 0] - pt - delta) < 0.01
+                    for pt in sockets
+                )
+                for i, p in enumerate(trial)
+            ):
+                continue
             skip = group | omit | trim
             fixed = [p for i, p in enumerate(trial) if i not in skip]
             moved = [replace(trial[i], xyz=trial[i].xyz + delta) for i in sorted(group)]

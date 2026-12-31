@@ -10,6 +10,8 @@ from pip_premium_chatgpt.engine import provider
 from pip_premium_chatgpt.engine.paths import RUNS, write_json
 
 from .design import design, predictions
+from .fixtures import describe as describe_mounts
+from .fixtures import mounting_notes
 from .footprint import searches
 from .outline import describe, outline
 from .proportions import propose
@@ -33,7 +35,17 @@ def generate(photos, cap, rounds, run="engineer", *, fit_pivots=True):
         data["footprint_matches"] = searches(brief)
         if data["footprint_matches"]:
             workshop.footprint_matches = data["footprint_matches"]
-        draft = design(run, photos, brief, min(0.65, cap * 0.72))
+        data["tested_mounts"] = (
+            mounting_notes(data["footprint_matches"], workshop)
+            if data["footprint_matches"]
+            else {}
+        )
+        draft = design(
+            run,
+            photos,
+            brief + describe_mounts(data["tested_mounts"]),
+            min(0.65, cap * 0.72),
+        )
         (root / "draft.txt").write_text(draft)
         try:
             iterate(
@@ -152,7 +164,8 @@ def refine_details(workshop, root, source, photos, run, cap, data):
 
 def refine_layout(workshop, root, source, photos, run, cap, data):
     """Re-register the winning assembly, then compare only qualified proposals."""
-    from . import layout, ridge
+    from . import bridge_fit, drop_fit, finishes, layout, ornaments, ridge, skin_fit
+    from .display_height import highlights, ripples
 
     folder = (
         data.get("detail_folder")
@@ -160,10 +173,32 @@ def refine_layout(workshop, root, source, photos, run, cap, data):
         or data.get("pose_folder")
     )
     incumbent = source / folder if folder else source
-    posed = layout.candidate(workshop, incumbent, incumbent / "layout", photos[0])
-    if not posed:
+    active = incumbent
+    alternatives = []
+    for name, propose_fit, args in (
+        ("mold", skin_fit.candidate, (data.get("tested_mounts"),)),
+        ("compact", drop_fit.candidate, ()),
+        ("covers", bridge_fit.candidate, ()),
+        ("ornament", ornaments.candidate, ()),
+        ("layout", layout.candidate, (photos[0],)),
+    ):
+        option = propose_fit(workshop, active, incumbent / name, *args)
+        if option:
+            alternatives.append(option)
+            active = option
+    if alternatives and (active / "build.py").is_file():
+        counts = json.loads((active / "parts.json").read_text())["counts"]
+        if "6162" not in counts and "3070b" in counts:
+            pool = ripples(workshop, active, incumbent / "pool")
+            if pool:
+                active = highlights(workshop, pool, incumbent / "waves") or pool
+                alternatives.append(active)
+    finished = finishes.candidate(workshop, active, incumbent / "finished")
+    if finished:
+        alternatives.append(finished)
+    if not alternatives:
         return
-    alternatives = [posed, *ridge.candidates(workshop, posed)]
+    alternatives.extend(ridge.candidates(workshop, alternatives[-1]))
     review = {"predicted_ids": data.get("predicted_ids", [])}
     select_pose(root, incumbent, alternatives, photos, run, cap, review)
     data["layout_review"] = review
@@ -306,7 +341,8 @@ def iterate(workshop, root, photos, run, cap, rounds, code, data, *, reserve=0):
                     data["comparison"]
                     + describe(metrics)
                     + "\nPhoto footprint suggestions to reconsider if relevant:\n"
-                    + "\n".join(data.get("footprint_matches", {}).values()),
+                    + "\n".join(data.get("footprint_matches", {}).values())
+                    + describe_mounts(data.get("tested_mounts", {})),
                     cap - reserve - 0.045,
                     version,
                 )

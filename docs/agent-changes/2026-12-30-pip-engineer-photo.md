@@ -116,6 +116,16 @@ On the saved seventh photo study, the final stage moved 13 branches, one stalk a
 
 The final staged export has 1,260 pieces, 56 IDs and 729 steps. Local replay matched every selected placement. The cumulative generation cost including staged comparisons was $1.447422 across 30 Claude calls. The detached-looking beak, wing surfaces, water and foliage still differ. Claude rated it DIFFERENT. This verifies the last stage on a saved generation. A new unattended run has not verified the combined workflow.
 
+## Fresh photo run and fitting replay
+
+The next unattended single-photo generation produced 1,197 pieces and 621 steps at $1.292492. Front silhouette overlap reached 75.56%. The photo study proposed 64 IDs and a stud-grid query retrieved windscreen 45705. The unattended run found a working mount through revision. The new fixture probes were developed afterward. On the first valid tiled draft, a locally tested mount replaced 29 pieces of cladding with the shell and its support, preserving a validated 1,246-piece build with 587 steps.
+
+The updated workshop tests support positions before showing Claude example code. It can replace nonstructural cladding, shorten complete spacer courses below paired hinges, fit curved covers between front-facing mounts, move an occupied post to an unoccupied seat, and test wider slopes and plant leaves. The detail library has one named end-stud mold so far, fish 64648. Its holder uses the rear socket of a headlight brick. A new check rejects coincident opposing studs after an invalid trial passed the triangle intersection test. The water fitter can now include a separately built blue deck. All candidates still go through instruction validation.
+
+I developed the new fitting passes against the saved unattended assembly and asked Claude to compare variants in stages. It chose the curved shoulders, the molded fish, raised eye, wider tail, leaves and round water display. Claude rejected two longer curved tip variants. The selected model uses 26 of the 64 predicted IDs plus 45705. The best silhouette overlap was 78.15%. Claude preferred the 76.29% version with the round display. That version contains 1,174 pieces across 56 IDs and replayed 653 steps. The cumulative cost for this generation including all three follow-up comparisons was $1.392396 over 24 calls. The measure excludes earlier generations and local computation.
+
+A local replay of the complete fitting sequence on the unattended assembly reproduced all 1,174 LDraw placements of the selected candidate. The replay skipped the paid ranking call. The frontend parser imported the full guide and the offline viewer advanced through the opening steps. 215 focused backend tests passed with the existing NumPy warning. Claude still rated the result DIFFERENT. The head markings, feather layering, tail, stems and splash need work. A new unattended run with the combined changes and performance on other subjects remain unverified.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

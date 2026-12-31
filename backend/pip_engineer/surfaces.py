@@ -42,7 +42,23 @@ def cut(faces, low, high):
     return np.ascontiguousarray(faces[take], dtype=np.float64)
 
 
+def opposed_studs(parts):
+    """Coincident stud bases facing each other can evade transverse mesh tests."""
+    seen = {}
+    for i, p in enumerate(parts):
+        for s in geometry(p.part).studs:
+            pos = tuple((p.xyz + p.matrix @ s[:3]).round(2))
+            normal = p.matrix @ s[3:]
+            if pos in seen:
+                j, direction = seen[pos]
+                if j != i and normal @ direction < -0.999:
+                    yield j, i
+            seen[pos] = i, normal
+
+
 def crossings(parts, moved=None):
+    if moved is None:
+        yield from opposed_studs(parts)
     meshes = [geometry(p.part).faces @ p.matrix.T + p.xyz for p in parts]
     low = np.stack([m.min((0, 1)) for m in meshes])
     high = np.stack([m.max((0, 1)) for m in meshes])
