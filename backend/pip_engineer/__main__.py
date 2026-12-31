@@ -180,6 +180,7 @@ def refine_layout(workshop, root, source, photos, run, cap, data):
         paired_tips,
         ridge,
         skin_fit,
+        wedge_fit,
     )
     from .display_height import highlights, ripples
 
@@ -213,14 +214,20 @@ def refine_layout(workshop, root, source, photos, run, cap, data):
     finished = finishes.candidate(workshop, active, incumbent / "finished")
     if finished:
         alternatives.append(finished)
-    if not alternatives:
-        return
-    clad = fan_pivot.candidate(workshop, alternatives[-1], incumbent / "fairing")
+    clad = fan_pivot.candidate(workshop, finished or active, incumbent / "fairing")
     if clad:
         alternatives.append(clad)
-    seated = hinge_deck.candidate(workshop, alternatives[-1], incumbent / "deck")
+    seated = hinge_deck.candidate(
+        workshop, clad or finished or active, incumbent / "deck"
+    )
     if seated:
         alternatives.append(seated)
+    start = alternatives[-1] if alternatives else incumbent
+    shaped = wedge_fit.finish(workshop, start, incumbent, photos[0])
+    if shaped != start:
+        alternatives.append(shaped)
+    if not alternatives:
+        return
     alternatives.extend(ridge.candidates(workshop, alternatives[-1]))
     review = {"predicted_ids": data.get("predicted_ids", [])}
     select_pose(root, incumbent, alternatives, photos, run, cap, review)

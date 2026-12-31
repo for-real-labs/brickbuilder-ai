@@ -134,6 +134,14 @@ I applied the new wing turntable and paired hinge fitting code to the stronger p
 
 Both trials are staged. Claude rated the final design different from the reference, including the face, wing shapes, foliage and water. Neither test establishes physical buildability, repeatability or performance on other subjects. No set model, set inventory or instructions were used in these trials.
 
+## Fitting tapered tips and narrowing the tail
+
+Engineer now compares rotations and mirrored six-stud wedges at existing pivots. It combines the visible silhouettes before scoring so that changing an outer tip also changes the scale of the whole model. The long wedge is carried by a plate under its hollow row and a tile under its sloped edge. A plain two-wide studded support collided with the slope. The optional tail and cheek proposals require the corresponding geometry, attachment graph and module labels.
+
+On the earlier photo study the new wing passes improved centered front overlap from 77.49% to 79.59%. A different saved study improved from 72.98% to 74.43%. Claude rejected an interim wide tail despite 79.76% overlap because of the visible gap. I used that critique to change the mounting to half-stud jumpers and match the exposed support color. The compact option reached 79.67% with 1,205 pieces, 64 IDs, one connected assembly, no detected overlaps and 686 steps. Recorded cost was $1.470704 for 27 Anthropic calls on the first generation, including prior stages. The two wing fits and later tail and cheek fits reproduced the compact export byte for byte in staged local replay. The frontend parser loaded every placement and the offline viewer opened and advanced.
+
+The compact option was selected during development and has not had another Claude comparison or a fresh end-to-end run. Reproducibility on other subjects, physical assembly, part availability and near-replica fidelity remain unverified. No validation tolerances changed.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.
