@@ -19,6 +19,7 @@ class Module:
     roots: int
     leaves: int
     indices: tuple
+    tested_angles: tuple = ()
 
     @property
     def key(self):
@@ -81,10 +82,8 @@ def branches(model, report, graph):
         adj[j].discard(i)
     for group in physical.components(adj):
         region = set(group)
-        if len(region) > 64:
-            continue
         pairs = [(i, j) for i, j in edges if i in region and j not in region]
-        if not pairs:
+        if not pairs or (len(region) > 64 and len(pairs) < 2):
             continue
         hosts = sorted({j for i, j in pairs})
         front = {i for i, j in pairs}
@@ -94,6 +93,9 @@ def branches(model, report, graph):
         while front:
             order.extend(sorted(front))
             visited.update(front)
+            # Sample only the mounting layers of large paired loads.
+            if len(region) > 64 and (len(order) > 64 or depth > 3):
+                break
             if depth in (1, 2, 3) or visited == region:
                 yield tuple(order), len(hosts), len(pairs)
             depth += 1
@@ -150,7 +152,11 @@ def compose(number):
 
 def resolve(key):
     source = key.partition(":")[0]
-    if source.startswith("stock-"):
+    if source.startswith("review-"):
+        from .assembly_library import snapshot
+
+        module = snapshot().get(key)
+    elif source.startswith("stock-"):
         module = compose(source[6:])
     elif source in study_edits.sources():
         module = extract(source).get(key)
@@ -383,7 +389,7 @@ def positions(model, point, module, turn):
                 yield p, heading
 
 
-def alternate(module, placed):
+def alternate(module, placed, preferred=None):
     """Rigid displacement of an entire moving payload, including paired bearings."""
     if not module.leaves:
         return
@@ -404,7 +410,7 @@ def alternate(module, placed):
         return
     for target in sorted(
         (a for a in angles if a != angle and a * angle > 0),
-        key=lambda a: abs(a - angle),
+        key=lambda a: (a != preferred, abs(a - angle)),
     )[:3]:
         other = make(host, target)
         transform = other.matrix @ leaf.matrix.T
@@ -421,7 +427,7 @@ def alternate(module, placed):
 
 def sizes(module):
     yield module
-    if module.leaves:
+    if module.leaves and module.source in study_edits.sources():
         options = extract(module.source).values()
         shorter = [
             m
@@ -439,7 +445,11 @@ def customize(module, option):
         return module
     if option == "mirror":
         return replace(module, pieces=place(module, np.zeros(3), "B", 16, True))
-    if option in ("longer", "shorter") and module.leaves:
+    if (
+        option in ("longer", "shorter")
+        and module.leaves
+        and module.source in study_edits.sources()
+    ):
         candidates = extract(module.source).values()
         for candidate in sorted(
             candidates, key=lambda m: abs(len(m.indices) - len(module.indices))

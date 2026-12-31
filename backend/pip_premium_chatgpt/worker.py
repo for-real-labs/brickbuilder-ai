@@ -44,6 +44,9 @@ def main():
 
     provider.api_key = job.pop("key")
     embeddings.api_key = job.pop("embedding_key", None)
+    if "approved_assemblies" in job:
+        from .engine.assembly_library import prepare
+        prepare(job["approved_assemblies"])
     options = Options(run="build", prompt=job["prompt"], photos=tuple(job["photos"]),
                       workshop=True, cache=True, revisions=2, cap=2.0,
                       retrieval=job.get("retrieval", "auto"))

@@ -1,4 +1,4 @@
-"""Offline diagnostic for a requested tilt joint whose load is still fixed.
+"""Automatic fitting for a requested tilt joint whose load is still fixed.
 
 Only try bearings already mounted on the core. Use a compatible retrieved
 assembly's hinge pose, substituting the generated payload for its original load.
@@ -77,7 +77,7 @@ def fit(draft, request, key):
     if (
         not draft.ready()
         or module.pieces[0].part != "3937"
-        or module.pieces[1].part != "3938"
+        or module.pieces[module.roots].part != "3938"
         or request["part"] != "3937"
     ):
         raise ValueError("Requires a verified core and matching tilt hinge")
@@ -90,18 +90,35 @@ def fit(draft, request, key):
         or any(not np.allclose(h.xyz[1:], hosts[0].xyz[1:]) for h in hosts)
     ):
         raise ValueError("Expected isolated coaxial bearing pairs")
+    graph = physical.analyze(draft.parts, planning=False)[3]
+    if any(
+        len(graph[i]) != 1
+        for i, p in enumerate(draft.parts)
+        if p.section == request["section"] and p.part == "3938"
+    ):
+        raise ValueError("A hinge is already carrying a load")
     base, payload, removed = split(draft.parts, request)
+    if len(base) + len(payload) + len(group) < 0.95 * len(draft.parts):
+        raise ValueError("Too much of the existing design would be lost")
     angle = next(
         (
             a
             for a in parts.TILT_ANGLES
-            if np.allclose(parts.pivot_lid(hosts[0], a).matrix, module.pieces[1].matrix)
+            if np.allclose(
+                parts.pivot_lid(hosts[0], a).matrix, module.pieces[module.roots].matrix
+            )
         ),
         None,
     )
     if not angle:
         raise ValueError("Unsupported source pitch")
     pitches = sorted({min(parts.TILT_ANGLES), angle})
+    if (
+        module.tested_angles
+        and angle in module.tested_angles
+        and all(a in parts.TILT_ANGLES for a in module.tested_angles)
+    ):
+        pitches = sorted(set(module.tested_angles))
     if len(pitches) < 2:
         raise ValueError("Expected two distinct poses")
     for origin in list(seats(payload, hosts))[:3]:
@@ -133,6 +150,7 @@ def fit(draft, request, key):
             report["payload_transfer"] = {
                 "source": key,
                 "degrees": pitch,
+                "tested_angles": pitches,
                 "pieces": len(payload),
                 "removed_sections": removed,
                 "bearings": len(hosts),
@@ -146,10 +164,13 @@ def fit(draft, request, key):
 
 
 def candidates(draft, rows):
-    for request in draft.changes:
-        if request.get("action") != "mount request":
-            continue
-        for row in rows:
+    requests = [
+        r
+        for r in draft.changes
+        if r.get("action") == "mount request" and r.get("part") == "3937"
+    ]
+    for row in rows:
+        for request in requests:
             if row["ids"][0] != request["part"]:
                 continue
             try:
@@ -186,6 +207,60 @@ def main():
         audit.verify(directory)
         write_json(directory / "transfer.json", meta)
         print(meta)
+
+
+def available(draft):
+    """Try approved geometry first, then verified editable vehicle pivots."""
+    from . import assembly_library, study_edits
+
+    if not any(
+        item.get("action") == "mount request" and item.get("part") == "3937"
+        for item in draft.changes
+    ):
+        return
+    seen = set()
+    for m in assembly_library.snapshot().values():
+        if m.leaves and m.pieces[0].part == "3937":
+            pose = m.tested_angles or tuple(m.pieces[m.roots].matrix.flat)
+            if pose not in seen:
+                seen.add(pose)
+                yield m.describe()
+    for source, domain in study_edits.sources().items():
+        if domain != "car":
+            continue
+        for module in assemblies.extract(source).values():
+            if module.pieces[0].part != "3937" or not module.leaves:
+                continue
+            pose = tuple(module.pieces[module.roots].matrix.flat)
+            if pose not in seen and assemblies.preflight(module):
+                seen.add(pose)
+                yield module.describe()
+
+
+def automate(root, chosen, draft, records):
+    """Evaluate the load before publishing. Any failure preserves the verified original."""
+    import json
+
+    from .paths import write_json
+    from .review import eligible, stage
+
+    poses = candidates(draft, available(draft))
+    if not poses:
+        return chosen, draft
+    meta = poses[0].report["payload_transfer"]
+    source = (root / chosen / "design.lua").read_text()
+    code = source + "\ncarryPayload(" + json.dumps(meta["source"]) + ")\n"
+    fitted, info = stage(root, "fitted", code)
+    if not fitted or not eligible(info) or not fitted.ready():
+        return chosen, draft
+    if [p.line() for p in fitted.parts] != [p.line() for p in poses[0].parts]:
+        return chosen, draft
+    records["fitted"] = info
+    write_json(
+        root / "payload-fit.json",
+        {"before": chosen, "poses": [p.report["payload_transfer"] for p in poses]},
+    )
+    return "fitted", fitted
 
 
 if __name__ == "__main__":

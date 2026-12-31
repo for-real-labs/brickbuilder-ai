@@ -54,6 +54,7 @@ const Sidebar: React.FC<{active:TabKey; onChange:(t:TabKey)=>void; onLogout:()=>
     { key: "settings",  label: "Settings",       icon: SettingsIcon },
   ];
 
+  const { session } = useAuth();
   const handleTabChange = (t: TabKey) => {
     onChange(t);
     onClose(); // Close sidebar on mobile after selection
@@ -112,6 +113,12 @@ const Sidebar: React.FC<{active:TabKey; onChange:(t:TabKey)=>void; onLogout:()=>
             </button>
           );
         })}
+        {session?.user.email?.toLowerCase() === "jakejohnson3700@gmail.com" && (
+          <Link className="block px-4 py-3 font-semibold text-slate-700 hover:bg-slate-100 rounded-xl"
+            onClick={() => posthog.capture("dashboard_assembly_reviews_clicked")} to="/admin/assembly-reviews">
+            Assembly reviews
+          </Link>
+        )}
         <ManagePlanLink source="dashboard_sidebar" onClick={onClose} />
       </nav>
 

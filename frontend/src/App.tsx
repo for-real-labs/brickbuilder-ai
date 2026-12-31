@@ -26,6 +26,7 @@ import OrderKit from "./pages/OrderKit";
 import CheckoutCredits from "./pages/CheckoutCredits";
 import CheckoutPlan from "./pages/CheckoutPlan";
 import Success from "./pages/Success";
+import AssemblyReviews from "./pages/AssemblyReviews";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
 import OAuthConsentPage from "./pages/OAuthConsentPage";
@@ -96,6 +97,7 @@ function MainApp() {
           <Route path="/photo-scanner" element={<PhotoScannerPage />} />
           <Route path="/pricing" element={<PlanPopupRedirect />} />
           <Route path="/billing" element={<BillingPage />} />
+          <Route path="/admin/assembly-reviews" element={<AssemblyReviews />} />
           <Route path="/dashboard" element={<UserDashboard />} /> {/* NEW */}
           <Route path="/generated-model" element={<GeneratedModelRedirect />} />
           <Route path="/lego-instruction-generator" element={<LegoInstructionGeneratorPage />} />
