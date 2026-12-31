@@ -4,6 +4,7 @@ import math
 
 from pip_agent.kit import KitError
 
+from .frond import curved_stem as build_stem
 from .frond import frond as build_frond
 from .frond import tapered_tip as build_tip
 from .sculpture import tools_for
@@ -70,6 +71,9 @@ def bind(kit):
     def tapered_tip(color, f=WORLD, edge=379, side=1):
         build_tip(put, raw, frame, color, f, edge, side)
 
+    def curved_stem(x, y, z, links, color, yaw=0, f=WORLD, tip=False):
+        return build_stem(raw, frame, x, y, z, links, color, yaw, f, tip)
+
     def offset_post(x, y, z, rise, lean, color, f=WORLD):
         """Turn a vertical post into a ten-stud laminated rail on a side stud."""
         if type(rise) is not int or not 0 <= rise <= 64:
@@ -109,6 +113,7 @@ def bind(kit):
         **tools_for(put, frame, WORLD, sheet, raw),
         "put": put,
         "frond": frond,
+        "curved_stem": curved_stem,
         "tapered_tip": tapered_tip,
         "offset_post": offset_post,
         "world": WORLD,

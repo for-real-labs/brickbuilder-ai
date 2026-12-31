@@ -2,17 +2,21 @@
 
 import json
 
-from . import fanfit, layout, slender, wedge_fit
+from . import fanfit, layout, slender, stem_fit, wedge_fit
 from .fit import verify
 from .outline import outline
 from .workshop import instances
 
 
-def refine(workshop, source, photo):
+def refine(workshop, source, photo, stock=()):
     info = json.loads((source / "parts.json").read_text())
     counts = info["counts"]
     fan = counts.get("3565", 0) >= 2 and "85861" in counts
-    if not fan and counts.get("3941", 0) < 11:
+    if (
+        not fan
+        and counts.get("3941", 0) < 11
+        and not ("30374" in counts and counts.get("85861", 0) >= 9)
+    ):
         return
     initial = outline(photo, source)
     if not initial:
@@ -55,5 +59,18 @@ def refine(workshop, source, photo):
             if best == start:
                 break
     consider(slender.candidate(workshop, best, source / "rail-fit", photo))
+    stem = stem_fit.candidate(workshop, best, source / "stem-fit", photo, stock)
+    if stem:
+        previous = best
+        consider(stem)
+        if best == previous and stem.name in metrics:
+            # Thin supports can reveal real gaps that the silhouette alone penalizes.
+            evidence = json.loads((stem / "fit.json").read_text())
+            if (
+                metrics[stem.name] >= metrics[previous.name] - 0.06
+                and evidence["tilt_before"] - evidence["tilt_after"] > 0.2
+                and evidence["after"] < 0.95 * evidence["before"]
+            ):
+                best = stem
     if best != source:
         return best, metrics

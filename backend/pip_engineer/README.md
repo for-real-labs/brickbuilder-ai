@@ -36,7 +36,22 @@ lengths and angles, then moves unshared pivot columns to nearby supporting
 studs. It can also try a narrower angled rail under the original cap of an
 independent cylinder stack. These proposals must pass workshop validation.
 If a fit improves the front outline, `stock_fits` records the measured
-silhouette overlap by revision. The score does not check colors or depth.
+silhouette overlap by revision. Silhouette overlap alone does not check colors or depth.
+
+With compatible parts available, Pip also tests slender Technic stacks on
+exposed studs. The `curved_stem` helper connects 62462 joiners with 2780
+pins and adds a 40378 bend. Its end can take either a 40379 tip or a bar
+mount using 78258 and 85861. Use yaw in 22.5-degree increments for mesh
+alignment. The angled mount returns a local stud frame.
+
+For repeated upright colored features, the local fitter compares their
+projected directions, spacing, visible color areas and stock color matches.
+The weights are experimental and tuned on one reference. A thinner support
+can be selected with up to six percentage points less overlap when summed
+angle error falls by more than 0.2 radians and the combined error falls by
+more than 5%. Inspect `stem-fit/fit.json` for these measurements. The
+workshop still checks each proposed export. Static checks cannot establish
+the strength of thin supports.
 
 Additional positional photos should show the same set. Engineer aims for $1.
 The default and maximum spend limit is $1.90 in Claude API calls, including analysis, design, edits and comparison. Compute and

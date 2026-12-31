@@ -158,6 +158,12 @@ I replayed the unchanged last strict Python draft through the updated workshop a
 
 The local selection has 932 placements, 519 replayed instruction steps and 31 distinct IDs, all listed. Only 275 placements also match the original color and quantity limits. The final LDraw export matched the independently tested fit byte for byte. I checked the offline viewer and comparison page. No additional Anthropic calls were used. This isolates the local repair and fitting changes on an existing draft. A fresh design loop, other subjects and physical construction remain unverified. Tall straight reeds and gaps at the wings are still visible.
 
+## Curved support replay
+
+I added a curved stem using pin joiners, pins and two animal-tail elements. The fitter compares the direction and spacing of repeated colored regions and can substitute angled supports under existing caps. A local replay of the unchanged Claude script selected 913 pieces across 34 listed IDs, 500 steps and no unlisted IDs. The fitted export matched the separately tested variant byte for byte. Exact matches under the original color and quantity limits increased from 275 to 303. No extra paid calls ran.
+
+The reference seed heads measured roughly 23° and 14°. The replay changed them from vertical to 18° each. The winner's silhouette overlap fell from 73.24% to 68.11%. I allowed a loss of up to six percentage points for an improvement in both tilt and aggregate error. This heuristic was tuned on the kingfisher. The wings and base still differ substantially, and the stability of the pin and stud connections needs physical testing.
+
 ## Not verified
 
 The revised loop has not yet demonstrated near-replica quality. Single-view photos hide internal connections. No claims of physical strength, retail availability, exact part inventory, or production readiness.

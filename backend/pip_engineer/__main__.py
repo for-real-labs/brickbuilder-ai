@@ -129,7 +129,7 @@ def finish_accepted(workshop, root, photos, run, cap, data):
     if data.get("inventory"):
         from .stock_fit import refine
 
-        selection = refine(workshop, source, photos[0])
+        selection = refine(workshop, source, photos[0], data["inventory"])
         if selection:
             winner, metrics = selection
             data["stock_fits"] = metrics
