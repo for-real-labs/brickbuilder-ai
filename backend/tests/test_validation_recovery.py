@@ -9,13 +9,15 @@ import psycopg
 import pytest
 
 from src.requests import validationRecovery as recovery
+from src.utils import pip_drafts
 from src.utils.building_agents import PIP_AGENT
 from src.utils.generation_email import email_payload
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "supabase/migrations"
 
 
-def test_production_failure_leases_and_notification_routing(tmp_path):
+@pytest.fixture
+def recovery_db(tmp_path):
     server = pgserver.get_server(tmp_path / "postgres", cleanup_mode="delete")
     try:
         with psycopg.connect(server.get_uri(), autocommit=True) as db:
@@ -33,30 +35,35 @@ def test_production_failure_leases_and_notification_routing(tmp_path):
             db.execute(alerts.split("create function public.alert_postcard_review")[0])
             db.execute((MIGRATIONS / "20261220210000_admin_validation_success_email.sql").read_text())
             db.execute((MIGRATIONS / "20261231160000_validation_recovery.sql").read_text())
-            admin, validation, draft = uuid4(), uuid4(), uuid4()
-            db.execute("insert into auth.users values (%s,%s,now(),false)", (admin, recovery.VALIDATION_ADMIN_EMAIL))
-            db.execute("""insert into generations(id, status, validation_source_id, billing_livemode)
-                          values (%s,'failed',%s,true), (gen_random_uuid(),'failed',%s,false),
-                                 (gen_random_uuid(),'cancelled',%s,true)""", (validation, draft, draft, draft))
-            assert not db.execute("select has_function_privilege('authenticated','claim_validation_recovery()','execute')").fetchone()[0]
-            job = db.execute("select claim_validation_recovery()").fetchone()[0]
-            assert job["admin_id"] == str(admin) and job["validation_id"] == str(validation)
-            assert db.execute("select claim_validation_recovery()").fetchone()[0] is None
-            db.execute("update validation_recoveries set available_at=now()")
-            again = db.execute("select claim_validation_recovery()").fetchone()[0]
-            assert again["first_id"] == job["first_id"] and again["lease"] != job["lease"]
-            manual = uuid4()
-            for id_, state in [(job["first_id"], "failed"), (job["second_id"], "completed"), (manual, "completed")]:
-                db.execute("""insert into generations(id,user_id,status,admin_validation,validation_source_id)
-                              values (%s,%s,'processing',true,%s)""", (id_, str(admin), validation))
-                db.execute("update generations set status=%s where id=%s", (state, id_))
-            assert db.execute("select count(*) from validation_recoveries").fetchone() == (1,)
-            assert db.execute("select incident from owner_failure_alerts").fetchall() == [(f"validation-success/{manual}",)]
-            db.execute("insert into generation_email_outbox values (%s,true),(%s,true)", (job["second_id"], manual))
-            assert db.execute("select generation_id from generation_email_outbox where automatic_validation").fetchall() == [
-                (UUID(job["second_id"]),)]
+            yield db
     finally:
         server.cleanup()
+
+
+def test_production_failure_leases_and_notification_routing(recovery_db):
+    db = recovery_db
+    admin, validation, draft = uuid4(), uuid4(), uuid4()
+    db.execute("insert into auth.users values (%s,%s,now(),false)", (admin, recovery.VALIDATION_ADMIN_EMAIL))
+    db.execute("""insert into generations(id, status, validation_source_id, billing_livemode)
+                  values (%s,'failed',%s,true), (gen_random_uuid(),'failed',%s,false),
+                         (gen_random_uuid(),'cancelled',%s,true)""", (validation, draft, draft, draft))
+    assert not db.execute("select has_function_privilege('authenticated','claim_validation_recovery()','execute')").fetchone()[0]
+    job = db.execute("select claim_validation_recovery()").fetchone()[0]
+    assert job["admin_id"] == str(admin) and job["validation_id"] == str(validation)
+    assert db.execute("select claim_validation_recovery()").fetchone()[0] is None
+    db.execute("update validation_recoveries set available_at=now()")
+    again = db.execute("select claim_validation_recovery()").fetchone()[0]
+    assert again["first_id"] == job["first_id"] and again["lease"] != job["lease"]
+    manual = uuid4()
+    for id_, state in [(job["first_id"], "failed"), (job["second_id"], "completed"), (manual, "completed")]:
+        db.execute("""insert into generations(id,user_id,status,admin_validation,validation_source_id)
+                      values (%s,%s,'processing',true,%s)""", (id_, str(admin), validation))
+        db.execute("update generations set status=%s where id=%s", (state, id_))
+    assert db.execute("select count(*) from validation_recoveries").fetchone() == (1,)
+    assert db.execute("select incident from owner_failure_alerts").fetchall() == [(f"validation-success/{manual}",)]
+    db.execute("insert into generation_email_outbox values (%s,true),(%s,true)", (job["second_id"], manual))
+    assert db.execute("select generation_id from generation_email_outbox where automatic_validation").fetchall() == [
+        (UUID(job["second_id"]),)]
 
 
 @pytest.fixture
@@ -140,3 +147,82 @@ def test_only_current_lease_can_finish_a_job(queue, monkeypatch):
     update = storage.client.table.return_value.update
     update.assert_called_once_with({"available_at": None})
     update.return_value.eq.return_value.eq.assert_called_once_with("lease", job["lease"])
+
+
+@pytest.fixture
+def idle_db(recovery_db):
+    db = recovery_db
+    db.execute("""
+        alter table generations add column model_used_3d text default 'pip-agent';
+        alter table generation_email_outbox add column state text default 'pending',
+            add column provider_id text, add column review_revision_id uuid;
+    """)
+    admission = (MIGRATIONS / "20261220120000_admin_draft_validation.sql").read_text()
+    db.execute(admission[admission.index("create or replace function"):admission.index("create function public.alert")])
+    db.execute("""create trigger a_enforce_single_draft_validation before insert on generations
+                  for each row when (new.validation_source_id is not null)
+                  execute function enforce_single_draft_validation()""")
+    db.execute((MIGRATIONS / "20261231170000_idle_draft_validation.sql").read_text())
+    admin, customer, draft = uuid4(), uuid4(), uuid4()
+    db.execute("insert into auth.users values (%s,%s,now(),false)", (admin, recovery.VALIDATION_ADMIN_EMAIL))
+    db.execute("""insert into generations(id, user_id, status, error_message, billing_livemode) values
+                  (%s,%s,'processing',null,true), (gen_random_uuid(),%s,'failed',%s,true),
+                  (gen_random_uuid(),%s,'failed',%s,false), (gen_random_uuid(),%s,'failed','timeout',true)""",
+               (draft, str(customer), str(admin), pip_drafts.DRAFT_ERROR, str(customer),
+                pip_drafts.DRAFT_ERROR, str(customer)))
+    db.execute("update generations set status='failed',error_message=%s where id=%s", (pip_drafts.DRAFT_ERROR, draft))
+    assert db.execute("select validation_id, round(extract(epoch from available_at-now())) from validation_recoveries").fetchall() == [(draft, 1800)]
+    assert db.execute("select claim_validation_recovery()").fetchone() == (None,)
+    db.execute("update validation_recoveries set available_at=now()")
+    job = db.execute("select claim_validation_recovery()").fetchone()[0]
+
+    def start(id_, source, owner=admin):
+        db.execute("""insert into generations(id,user_id,status,validation_source_id,admin_validation)
+                      values (%s,%s,'started',%s,%s)""", (id_, str(owner), source, owner == admin))
+
+    return db, job, start, customer
+
+
+def test_customer_wins_even_after_worker_leases_timer(idle_db):
+    db, job, start, customer = idle_db
+    attempt = uuid4()
+    start(attempt, job["validation_id"], customer)
+    assert db.execute("select available_at,lease from validation_recoveries").fetchone() == (None, None)
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        start(job["first_id"], job["validation_id"])
+    db.execute("update generations set status='failed' where id=%s", (attempt,))
+    assert db.execute("select claim_validation_recovery()").fetchone()[0]["validation_id"] == str(attempt)
+    assert db.execute("select count(*) from owner_failure_alerts where incident like 'validation-start/%'").fetchone() == (1,)
+
+
+def test_idle_attempts_and_provider_receipt_each_notify_once(idle_db):
+    db, job, start, customer = idle_db
+    first, second = job["first_id"], job["second_id"]
+    start(first, job["validation_id"])
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        start(uuid4(), job["validation_id"], customer)
+    db.execute("update generations set status='failed' where id=%s", (first,))
+    start(second, first)
+    db.execute("update generations set status='completed' where id=%s", (second,))
+    revision = uuid4()
+    db.execute("insert into generation_email_outbox(generation_id,validation_review,review_revision_id) values (%s,true,%s)",
+               (second, revision))
+    db.execute("update generation_email_outbox set state='sending'")
+    alerts = dict(db.execute("select incident,detail from owner_failure_alerts where incident like 'validation-%'"))
+    assert len(alerts) == 2
+    assert "1 of 2" in alerts[f"validation-start/{first}"]
+    assert "2 of 2" in alerts[f"validation-start/{second}"]
+    db.execute("update generation_email_outbox set state='sent',provider_id='receipt'")
+    db.execute("update generation_email_outbox set state='sent'")
+    assert db.execute("select detail from owner_failure_alerts where incident like 'validation-delivered/%'").fetchall() == [
+        (f"Pip validated the model and the email provider accepted the customer email.\nModel: https://brickbuilder.ai/?id={revision}&exact=1",)]
+
+
+@pytest.mark.parametrize("second,expected", [([], "in_progress"), ([{"status": "completed"}], "completed")])
+def test_draft_status_tracks_automatic_second_attempt(monkeypatch, second, expected):
+    query = AsyncMock(side_effect=[
+        SimpleNamespace(data=[dict(id="first", status="failed", admin_validation=True, billing_livemode=True)]),
+        SimpleNamespace(data=[dict(second_id="second", available_at="later")]), SimpleNamespace(data=second)])
+    monkeypatch.setattr(pip_drafts, "execute_query", query)
+    attempt = asyncio.run(pip_drafts.validation_attempt(MagicMock(), {"id": "draft"}))
+    assert pip_drafts.validation_status(attempt) == expected
