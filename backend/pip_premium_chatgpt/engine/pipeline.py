@@ -23,6 +23,10 @@ def load_design(run, *, lookup=True):
     targets.restore(d)
     if (d.path / "system.txt").is_file():
         d.sys = (d.path / "system.txt").read_text()
+    if (d.path / "study-base.json").is_file():
+        d.sys = (d.path / "study-system.txt").read_text()
+        if (d.path / "study-review.json").is_file():
+            d.target = json.loads((d.path / "study-review.json").read_text())
     return d
 
 
@@ -54,6 +58,9 @@ def summary(design, records, chosen, draft, seconds, errors, *, size=1200):
                     "Keeping verified draft after section evaluation failed",
                     exc_info=True,
                 )
+        from .study_edits import check_source
+
+        check_source(out, draft.report)
         try:
             export(draft, out / "final", targets.display_name(design), size=size)
         except Exception:

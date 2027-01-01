@@ -206,6 +206,52 @@ def examples(d):
     return blocks
 
 
+def edit_targets(rows):
+    """Use explicit constraints and observable transfer checks for revision."""
+    goals = [dict(row) for row in rows if row.get("source") in {"request", "photo"}]
+    for section, detail in (
+        (
+            "recognition",
+            "The silhouette and focal features clearly identify the requested subject in the source stance unless another pose was requested.",
+        ),
+        (
+            "conversion",
+            "Remove leftover donor details that contradict the request, including duplicate features, exposed mounts and incompatible tips.",
+        ),
+        (
+            "construction",
+            "Preserve the source's compatible structural assemblies and articulation. Improve the surfaces around them without replacing the frame.",
+        ),
+    ):
+        goals.append(
+            {
+                "section": section,
+                "detail": detail,
+                "priority": "essential",
+                "source": "assembly",
+            }
+        )
+    return [{**row, "id": i} for i, row in enumerate(goals, 1)]
+
+
+def edit_goals(d):
+    """Keep the user's constraints separate from inferred reference details."""
+    required = [
+        row for row in d.target or [] if row.get("source") in {"request", "photo"}
+    ]
+    return [
+        api.say(
+            "Honor the brief and uploaded photos. Automatic references suggest identity only. "
+            "Keep the source stance, proportions and mechanical joints unless the request "
+            "requires a change. Ignore incidental pose, setting and markings in search images. "
+            "Make a distinct silhouette and sculpt recognizable focal details at the source scale. "
+            "Check every section for repeated ornaments, pointed tips and duplicate features that contradict the request. Replace or remove all incompatible copies, including mirrored details. Use fitted extensions "
+            "where suitable. Finish a concise script first and use fit feedback for corrections. "
+            "Requested features: " + json.dumps(required, ensure_ascii=False)
+        )
+    ]
+
+
 def checklist(d, study=None, focus=None):
     if not d.target:
         return []
