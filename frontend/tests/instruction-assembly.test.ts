@@ -69,3 +69,30 @@ it('hides the parent build on the bench and restores it when attaching or steppi
   expect(visible()).toEqual([2]);
   appearance.dispose();
 });
+
+it('shows supported motions one at a time without duplicating the bench inventory', () => {
+  const model = parse(['0 FILE main.ldr', part('base.dat'), '0 STEP',
+    '0 !BRICKBUILDER MOVE', '0 !BRICKBUILDER DIRECTION Hold the bracket.', part('unit.ldr'),
+    '0 !BRICKBUILDER MOVE', '0 !BRICKBUILDER XRAY', '0 !BRICKBUILDER DIRECTION Push the pin in.', part('pin.dat'),
+    '0 FILE unit.ldr', part('bracket.dat')]);
+  expect(model.steps.map(s => s.direction)).toEqual([undefined, undefined, 'Hold the bracket.', 'Push the pin in.']);
+  expect(model.steps[2].view?.attachments).toEqual(['unit']);
+  expect(model.steps[2].view?.xray).toBeUndefined();
+  expect(model.steps[3].view).toMatchObject({ firstAdded: 2, end: 3, xray: true });
+  expect(model.parts).toHaveLength(3);
+});
+
+it('restores edges and opacity after an X-ray view', async () => {
+  const { Group, Mesh, LineSegments, MeshBasicMaterial } = await import('three');
+  const { createInstructionStepAppearance } = await import('../src/utils/instructionStepAppearance');
+  const edge = new LineSegments();
+  const grey = new MeshBasicMaterial({ transparent: true, opacity: 0.7 });
+  const appearance = createInstructionStepAppearance([new Group().add(edge, new Mesh()), new Group()], grey);
+  appearance.update(2, 1, 0, true);
+  expect(edge.visible).toBe(false);
+  expect(grey.opacity).toBeLessThan(0.1);
+  appearance.update(2, 1);
+  expect(edge.visible).toBe(true);
+  expect(grey.opacity).toBe(0.7);
+  appearance.dispose();
+});

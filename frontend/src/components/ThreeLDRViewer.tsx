@@ -1390,6 +1390,7 @@ interface ThreeLDRViewerProps {
   // Step-aware props for instant step navigation
   currentStepIndex?: number;  // 0-indexed, show parts up to and including this step
   instructionView?: InstructionView;
+  instructionXray?: boolean;
   recolorPartCount?: number;
   recolorOverrides?: ReadonlyMap<number, number>;
   selectedRecolorPart?: number | null;
@@ -1429,6 +1430,7 @@ export function ThreeLDRViewer({
   softenEdges = true,
   currentStepIndex,
   instructionView,
+  instructionXray,
   onInstructionPartHover,
   recolorPartCount,
   recolorOverrides,
@@ -2120,13 +2122,13 @@ export function ThreeLDRViewer({
     const partCount = meshesRef.current.length;
     const visibleCount = Math.min(partCount, instructionView?.end ?? partCount);
     const previousCount = Math.min(visibleCount, instructionView?.firstAdded ?? 0);
-    stepAppearance.current?.update(visibleCount, highlightNewParts ? previousCount : 0, instructionView?.scope.start);
+    stepAppearance.current?.update(visibleCount, highlightNewParts ? previousCount : 0, instructionView?.scope.start, instructionXray);
 
     const { scene, camera, controls } = sceneRef.current;
     const scope = instructionView?.scope;
-    if (camera && controls && scope && (scope.name || instructionView.attachments.length || instructionBounds.current)) {
+    if (camera && controls && scope) {
       const bounds = new THREE.Box3();
-      for (const part of meshesRef.current.slice(scope.start, visibleCount)) {
+      for (const part of meshesRef.current.slice(instructionXray ? previousCount : scope.start, visibleCount)) {
         let box = instructionPartBounds.current.get(part);
         if (!box) {
           box = new THREE.Box3().setFromObject(part);
@@ -2134,12 +2136,12 @@ export function ThreeLDRViewer({
         }
         bounds.union(box);
       }
-      if (!bounds.isEmpty() && (scope !== framedScope.current || !instructionBounds.current?.containsBox(bounds))) {
+      if (!bounds.isEmpty() && (instructionXray || scope !== framedScope.current || !instructionBounds.current?.containsBox(bounds))) {
         const direction = camera.position.clone().sub(controls.target).normalize();
         bounds.getCenter(controls.target);
         const extent = bounds.getSize(new THREE.Vector3());
         configureModelViewRange(camera, controls, Math.max(extent.x, extent.y, extent.z));
-        bounds.expandByScalar(extent.length() * .12);
+        bounds.expandByScalar(instructionXray ? Math.max(12, extent.length() * .3) : extent.length() * .12);
         camera.position.copy(controls.target).addScaledVector(direction, getDioramaViewDistance(camera, bounds));
         controls.update();
         instructionBounds.current = bounds;
@@ -2148,9 +2150,9 @@ export function ThreeLDRViewer({
     }
     const displayRoom = scene?.getObjectByName('display-room');
     const baseplate = scene?.getObjectByName('baseplate');
-    if (displayRoom) displayRoom.visible = visibleCount > 0;
+    if (displayRoom) displayRoom.visible = !instructionXray && visibleCount > 0;
     if (baseplate) baseplate.visible = visibleCount > 0;
-  }, [currentStepIndex, instructionView, meshesReady, highlightNewParts]);
+  }, [currentStepIndex, instructionView, meshesReady, highlightNewParts, instructionXray]);
 
   useLayoutEffect(() => {
     if (recolorOverrides) recolorMaterials.current?.update(recolorOverrides);

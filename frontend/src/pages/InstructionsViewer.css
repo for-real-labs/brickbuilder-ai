@@ -115,3 +115,9 @@
   overflow-wrap: anywhere;
 }
 .instructions-step-title { min-width: 0; }
+.instructions-canvas > .instructions-xray {
+  position: absolute; bottom: 8px; right: 8px; z-index: 5;
+  padding: 0 16px; border: 1px solid #cbd5e1; border-radius: 999px;
+  background: #fff; color: #27394a; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.instructions-canvas > .instructions-xray[aria-pressed="true"] { background: #174f86; color: #fff; }

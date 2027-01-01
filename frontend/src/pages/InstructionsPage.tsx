@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, useId } from 
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { BookletExport } from '../components/BookletExport';
 import { LDrawParser, LDrawModel } from '../utils/ldrawParser';
-import { instructionSceneContent, assemblyInstruction } from '../utils/instructionAssembly';
+import { stepDirection, instructionSceneContent, assemblyInstruction } from '../utils/instructionAssembly';
 import { InstructionsLoading } from '../components/InstructionsLoading';
 import { ViewerLoading } from '../components/ViewerLoading';
 import { ThreeLDRViewer } from '../components/ThreeLDRViewer';
@@ -295,6 +295,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
   const partNames = useMemo(() => parsePartNames(mpdContent || ldrContent || ''), [mpdContent, ldrContent]);
 
   // State to toggle showing all colors vs highlighting new parts
+  const [xrayOverride, setXrayOverride] = useState<boolean>();
   const [showAllColors, setShowAllColors] = useState(false);
 
   // Camera orientation state for preserving view across steps
@@ -342,6 +343,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
     setModel(null);
     setMpdContent(null);
     setCameraState(null);
+    setXrayOverride(undefined);
     setShowAllColors(false);
     setShowPartsList(false);
     setShowStepParts(false);
@@ -611,6 +613,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
     </button>
   );
 
+  const xray = !showAllColors && (xrayOverride ?? !!currentStep?.view?.xray);
   const instructionsContent = !model || !currentStep ? (
     <InstructionsLoading embedded={embedded} backToModelButton={backToModelButton} mobileBackButton={mobileBackButton} />
   ) : (
@@ -647,6 +650,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
                     <ThreeLDRViewer
                     modelContent={sceneContent || undefined}
                     instructionView={currentStep.view}
+                    instructionXray={xray}
                     modelName={``}
                     autoRotate={false}
                     initialCameraState={cameraState || undefined}
@@ -655,7 +659,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
                     highlightNewParts={!showAllColors}
                     currentStepIndex={currentStepIndex}
                     onInstructionPartHover={setPartHover}
-                    showBaseplate={true}
+                    showBaseplate={false}
                     softenEdges={false}
                     showModelControls={false}
                     />
@@ -666,6 +670,15 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
                         <span>Color: {getColorNameWithFallback(hoveredPart.colorCode, colors)}</span>
                       </div>
                     )}
+                    <button type="button" className="instructions-xray" aria-pressed={xray}
+                      onClick={() => {
+                        setXrayOverride(!xray);
+                        setShowAllColors(false);
+                        posthog.capture('instructions_xray_toggled', {
+                          generation_id: generationId, step: currentStepIndex + 1, enabled: !xray,
+                          source: embedded ? 'landing' : 'instructions',
+                        });
+                      }}>X-ray</button>
                     <InstructionsControlsHelp generationId={generationId} embedded={embedded} />
                     <button
                       type="button"
@@ -698,7 +711,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
                     Pip couldn’t verify every step. Check the order before building or printing.
                   </p>
                 )}
-                {currentStep?.direction && <p className="px-3 py-1 text-center text-sm text-slate-700">{currentStep.direction}</p>}
+                <p className="px-3 py-1 text-center text-sm text-slate-700 break-words">{stepDirection(currentStep)}</p>
                 <div className="flex items-center justify-center space-x-2 sm:space-x-4">
                 <button
                   onClick={() => moveStep(-1)}

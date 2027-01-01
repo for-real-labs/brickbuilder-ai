@@ -50,3 +50,18 @@ it('prints a cover, illustrated inventory, and two linked building steps per she
   const [done, total] = progress.mock.lastCall!;
   expect(done).toBe(total);
 });
+
+it('prints the written moves, X-ray detail and matching step links', async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    measureText: () => ({ width: 100 }), fillText: vi.fn(),
+  } as unknown as CanvasRenderingContext2D);
+  const brick = '1 4 0 0 0 1 0 0 0 1 0 0 0 1 brick.dat';
+  const content = [brick, '0 STEP', '0 !BRICKBUILDER MOVE', '0 !BRICKBUILDER DIRECTION Hold it.', brick,
+    '0 !BRICKBUILDER MOVE', '0 !BRICKBUILDER XRAY', '0 !BRICKBUILDER DIRECTION Insert pin.', brick].join('\n');
+  const model = LDrawParser.parseLDRContent(content);
+  await createBooklet({ model, content, url: 'https://brickbuilder.ai/?id=test', names: new Map(), colors: new Map(),
+    signal: new AbortController().signal, progress: vi.fn() });
+  expect(fixture.pages[2].words).toContain('Hold it.');
+  expect(fixture.pages[3].words).toEqual(expect.arrayContaining(['X-RAY DETAIL', 'Insert pin.']));
+  expect(new URL(fixture.pages[3].urls[0]).searchParams.get('step')).toBe('3');
+});

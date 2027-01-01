@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { Vector3 } from 'three';
 import type { BookletInput, bookletParts } from './createBooklet';
-import type { InstructionView } from '../instructionAssembly';
+import { stepDirection, type InstructionView } from '../instructionAssembly';
 import { above, chooseAngle, extent, front, manualParts, project, raster, type Angle, type Rect } from './manualArt';
 
 const ink = '#162d42', muted = '#42647e', red = '#d83226', paper = '#e9f5fc';
@@ -169,10 +169,13 @@ export async function premiumManual(input: BookletInput, inventory: Inventory) {
     }
     const heading = s.scope.name ? 'Build '+s.scope.name+' separately' : 'Main model';
     text(pdf,heading,x,47,10,muted);
-    if (step.direction) text(pdf,step.direction,x,53,9,ink);
+    pdf.setFont('helvetica','bold').setFontSize(8);
+    const lines: string[] = pdf.splitTextToSize(stepDirection(step), 130);
+    lines.slice(0, 4).forEach((line, i) => text(pdf,line,x,52+i*3.5,8,ink));
+    const offset = (Math.min(lines.length,4)-1)*3.5;
     const full = extent(parts,start,end,camera), added = extent(parts,first,end,camera);
     const zoom = first > start && (attach || Math.max(added.w/full.w,added.h/full.h) < 0.59);
-    const window = zoom ? {x,y:56,w:133,h:74} : {x,y:56,w:133,h:139};
+    const window = zoom ? {x,y:56+offset,w:133,h:74-offset} : {x,y:56+offset,w:133,h:139-offset};
     const w = 798, h = window.h*6;
     const render = (cutaway: boolean) => raster(parts,start,first,end,camera,zoom ? added : full,w,h,
       first===start ? 1.08 : 1.48,zoom ? 0xe9f5fc : 0xffffff,cutaway);
@@ -185,12 +188,12 @@ export async function premiumManual(input: BookletInput, inventory: Inventory) {
       });
       return tips;
     };
-    let detail = render(false);
+    let detail = render(!!s.xray);
     let tips = findArrows(detail);
-    if (tips.length < targets.length) {
+    if (s.xray || tips.length < targets.length) {
       detail = render(true);
       tips = findArrows(detail);
-      text(pdf,'Cutaway',x+132,53,9,red,'right');
+      text(pdf,'X-ray',x+111,47,9,red,'right');
     }
     pdf.addImage(await encode(detail,w), 'JPEG',window.x,window.y,window.w,window.h);
     for (const tip of tips) arrow(pdf,x+tip.x/6,window.y+tip.y/6,tip.u,tip.v);
