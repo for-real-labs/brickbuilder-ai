@@ -98,3 +98,31 @@ def test_version_history_survives_archive_without_raw_output(tmp_path):
     image = result["images"][trial["image_indices"][0]]
     assert image["views"] == ["v2/angle.png"] and "/review-image/job/" in image["link"]
     assert result["candidates"]["v3"]["image_indices"] == []
+
+
+def test_viewer_notes_only_return_owner_metadata_and_private_links():
+    from src.utils.visual_review import viewer_notes
+
+    image = 'a' * 64 + '.png'
+    review = {
+        'selected': 'v2', 'candidates': {'v1': {'valid': False}, 'v2': {'parts': 12}},
+        'images': [{'views': ['v2/front.png'], 'link': 'https://example.test/review-image/job/' + image},
+                   {'views': ['v1/rear.png'], 'unavailable': True},
+                   {'views': ['v2/detail.png'], 'link': 'https://example.test/SECRET'}],
+        'tool_history': [{'turn': 1, 'version': 'v2', 'tool': 'notes', 'decision': 'Fit swivel'}],
+        'final_review': {'note': 'Smooth neck'}, 'debug': 'SECRET',
+    }
+    row = {'user_id': 'owner', 'user_type': 'authenticated', 'is_community': True,
+           'example_selection': {'visual_review': review}}
+    storage = Mock()
+    storage.get_generation = AsyncMock(return_value=row)
+    owner = {'user_id': 'owner', 'authenticated': True}
+    with pytest.raises(HTTPException) as blocked:
+        asyncio.run(viewer_notes(storage, 'job', {**owner, 'user_id': 'visitor'}))
+    assert blocked.value.status_code == 404
+    saved = asyncio.run(viewer_notes(storage, 'job', owner))
+    assert saved['history'] == review['tool_history']
+    assert saved['versions'][1]['views'] == {'front': '/review-image/job/' + image}
+    assert saved['versions'][1]['review'] == 'Smooth neck'
+    assert saved['versions'][0]['views'] == {} and 'SECRET' not in str(saved)
+    storage.client.storage.from_.assert_not_called()

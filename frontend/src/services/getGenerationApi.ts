@@ -46,7 +46,7 @@ export interface GetGenerationResponse {
   can_repeat_validation?: boolean;
   validation_review_email_status?: ValidationReviewEmailStatus | null;
   max_parts?: number | null;
-  build_details?: { prompt: string | null; piece_limit: number | null; ai_model: string | null } | null;
+  build_details?: { has_notes?: boolean; prompt: string | null; piece_limit: number | null; ai_model: string | null } | null;
   can_recolor?: boolean;
   can_link_parts_list?: boolean;
   mode?: 'basic_bricks' | 'all_parts';

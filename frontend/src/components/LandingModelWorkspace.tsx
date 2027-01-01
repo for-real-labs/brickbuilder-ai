@@ -1,3 +1,4 @@
+import { BuildDetails } from './BuildDetails';
 import { FreestandingNotice } from './FreestandingNotice';
 import { allPartsAgentEndpoint } from '../utils/buildingAgents';
 import { isImportedModel } from '../utils/agentGeneration';
@@ -379,16 +380,8 @@ export function LandingModelWorkspace({ model, busy, animateModelBuild = true, l
             id={generation.generation_id} busy={busy} onNameSaved={onNameSaved}
             preview={() => preview.current?.id === generation.generation_id ? preview.current.png : undefined} />}
       </div>}
-      {!editFocused && !showingInstructions && !pendingEdit && !expanded && generation.build_details && <details
-        key={generation.generation_id} className="mx-3 mt-2 rounded-lg border border-slate-200 p-2 text-sm text-slate-700"
-        onToggle={event => { if (event.currentTarget.open) posthog.capture('landing_model_build_details_opened', { generation_id: generation.generation_id }); }}>
-        <summary className="cursor-pointer font-medium">Build details</summary>
-        <dl className="mt-2 grid min-w-0 gap-2 break-words sm:grid-cols-[max-content_minmax(0,1fr)]">
-          <dt className="font-medium">Prompt</dt><dd className="whitespace-pre-wrap">{generation.build_details.prompt || 'Unavailable'}</dd>
-          <dt className="font-medium">AI model</dt><dd>{generation.build_details.ai_model || 'Unavailable'}</dd>
-          <dt className="font-medium">Piece limit</dt><dd>{generation.build_details.piece_limit ?? 'No limit recorded'}</dd>
-        </dl>
-      </details>}
+      {!editFocused && !showingInstructions && !pendingEdit && !expanded && generation.build_details && <BuildDetails
+        key={generation.generation_id} id={generation.generation_id} details={generation.build_details} />}
       {transfer.error && <p role="alert" className="mt-2 text-sm text-red-700">{transfer.error}</p>}
       {!mobileInstructions && <div className="landing-expanded-footer" hidden={!expanded}>
         <button ref={backButton} type="button" className="landing-action-button landing-view-back" onClick={() => collapse('back_button')}>

@@ -11,6 +11,7 @@ from ..utils.pip_drafts import (VALIDATION_MESSAGES, can_read_draft, can_repeat_
 from ..utils.generation_mode import ALL_PARTS_AGENT_ENDPOINTS, IMPORTED_MODEL_ENDPOINTS, GenerationMode, generation_mode
 from ..utils.auth import LOCAL_DB_ENABLED
 from ..utils.authorization import owns_generation
+from ..utils.visual_review import saved_review
 from ..utils.building_agents import PIP_CONFIGS, LEGACY_SCRIPT_AGENTS, PIP_ENDPOINT, in_process_agent
 from ..utils.prompt_parts_limit import saved_parts_limit
 from ..utils.generation_storage import generation_storage
@@ -27,6 +28,7 @@ class BuildDetails(BaseModel):
     prompt: str | None = None
     piece_limit: int | None = None
     ai_model: str | None = None
+    has_notes: bool = False
 
 
 class GetGenerationResponse(BaseModel):
@@ -179,6 +181,7 @@ async def get_generation(request: GetGenerationRequest, auth_info: dict, *, inst
                     model = None
                     logger.debug("Build model metadata unavailable for %s", artifact_id, exc_info=True)
             details = BuildDetails(prompt=prompt, piece_limit=piece_limit,
+                                   has_notes=bool(saved_review(generation).get("candidates")),
                                    ai_model=model if isinstance(model, str) and model not in {"", "unknown"} else None)
         response = GetGenerationResponse(
             max_parts=piece_limit,

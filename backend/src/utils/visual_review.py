@@ -87,3 +87,43 @@ async def review_image(storage, generation_id: str, image: str, auth_info: dict)
         raise HTTPException(status_code=404, detail="Review image not found") from exc
     return Response(data, media_type=MEDIA[match.group(1)],
                     headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+
+def saved_review(row: dict) -> dict:
+    selection = row.get("example_selection")
+    notes = selection.get("visual_review") if isinstance(selection, dict) else None
+    return notes if isinstance(notes, dict) else {}
+
+
+async def viewer_notes(storage, generation_id: str, auth_info: dict) -> dict:
+    """Return a compact owner-only view. Images use the existing private route."""
+    if storage is None:
+        raise HTTPException(503, "Generation storage is unavailable")
+    row = await storage.get_generation(generation_id)
+    if not row or row.get("deleted_at"):
+        raise HTTPException(404, "Generation not found")
+    require_generation_access(row, auth_info)
+    notes = saved_review(row)
+    versions = []
+    for key, candidate in notes.get("candidates", {}).items():
+        views = {}
+        for image in notes.get("images", []):
+            name = image.get("link", "").split("/")[-1]
+            if not IMAGE.fullmatch(name):
+                continue
+            for view in image.get("views", []):
+                directory, _, label = view.partition("/")
+                if directory == key or (directory == "final" and key == notes.get("selected")):
+                    views[label.rsplit(".", 1)[0]] = f"/review-image/{generation_id}/{name}"
+        versions.append({
+            "id": key,
+            "selected": key == notes.get("selected"),
+            "parts": candidate.get("parts"),
+            "valid": candidate.get("valid"),
+            "problem": candidate.get("problem"),
+            "review": candidate.get("review") or (
+                notes.get("final_review", {}).get("note") if key == notes.get("selected") else None
+            ),
+            "views": views,
+        })
+    return {"versions": versions, "history": notes.get("tool_history", [])}
