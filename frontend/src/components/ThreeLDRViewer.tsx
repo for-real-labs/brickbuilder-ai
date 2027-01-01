@@ -1390,6 +1390,7 @@ interface ThreeLDRViewerProps {
   // Step-aware props for instant step navigation
   currentStepIndex?: number;  // 0-indexed, show parts up to and including this step
   instructionView?: InstructionView;
+  instructionXray?: boolean;
   recolorPartCount?: number;
   recolorOverrides?: ReadonlyMap<number, number>;
   selectedRecolorPart?: number | null;
@@ -1429,6 +1430,7 @@ export function ThreeLDRViewer({
   softenEdges = true,
   currentStepIndex,
   instructionView,
+  instructionXray,
   onInstructionPartHover,
   recolorPartCount,
   recolorOverrides,
@@ -2120,7 +2122,7 @@ export function ThreeLDRViewer({
     const partCount = meshesRef.current.length;
     const visibleCount = Math.min(partCount, instructionView?.end ?? partCount);
     const previousCount = Math.min(visibleCount, instructionView?.firstAdded ?? 0);
-    stepAppearance.current?.update(visibleCount, highlightNewParts ? previousCount : 0, instructionView?.scope.start);
+    stepAppearance.current?.update(visibleCount, highlightNewParts ? previousCount : 0, instructionView?.scope.start, instructionXray);
 
     const { scene, camera, controls } = sceneRef.current;
     const scope = instructionView?.scope;
@@ -2150,7 +2152,7 @@ export function ThreeLDRViewer({
     const baseplate = scene?.getObjectByName('baseplate');
     if (displayRoom) displayRoom.visible = visibleCount > 0;
     if (baseplate) baseplate.visible = visibleCount > 0;
-  }, [currentStepIndex, instructionView, meshesReady, highlightNewParts]);
+  }, [currentStepIndex, instructionView, meshesReady, highlightNewParts, instructionXray]);
 
   useLayoutEffect(() => {
     if (recolorOverrides) recolorMaterials.current?.update(recolorOverrides);

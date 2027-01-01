@@ -3,7 +3,7 @@ import type { LDrawPart, LDrawStep } from './ldrawParser';
 
 const MAX_PARTS_PER_STEP = 5;
 const filenameKey = (name: string) => name.trim().replaceAll('\\', '/').toLowerCase();
-type Group = { parts: LDrawPart[]; direction?: string; buildTogether?: boolean; approach?: number[] };
+type Group = { xray?: boolean; parts: LDrawPart[]; direction?: string; buildTogether?: boolean; approach?: number[] };
 type Section = { name: string; groups: Group[]; atomic: boolean };
 export interface InstructionScope { name: string; start: number; end: number }
 export interface InstructionView {
@@ -11,6 +11,7 @@ export interface InstructionView {
   firstAdded: number;
   end: number;
   rootStep: number;
+  xray?: boolean;
   attachments: string[];
   /** World-space vector from the seat toward the incoming part (LDraw axes). */
   approach?: number[];
@@ -48,6 +49,11 @@ function sectionsOf(content: string) {
     } else if (section !== root && /^[2-5]\s/.test(line)) {
       // Mixed geometry and placements form one drawable custom part.
       section.atomic = true;
+    } else if (line === '0 !BRICKBUILDER MOVE') {
+      // Preserve the physical STEP boundary for validators, but show each authored motion separately.
+      finishGroup();
+    } else if (line === '0 !BRICKBUILDER XRAY') {
+      group.xray = true;
     } else if (line.startsWith('0 !BRICKBUILDER APPROACH ')) {
       const vector = line.split(/\s+/).slice(3).map(Number);
       if (vector.length === 3 && Math.abs(Math.hypot(...vector) - 1) < 0.001) group.approach = vector;
@@ -122,6 +128,7 @@ export function buildInstructionSteps(content: string) {
         if (parts.length > 100000 || steps.length >= 200000) throw new Error('This instruction model is too large to display.');
         const end = parts.length;
         const view = { scope, firstAdded, end, rootStep, attachments: offset === 0 ? attachments : [],
+          ...(group.xray && { xray: true }),
           ...(group.approach && { approach: group.approach }) };
         steps.push({ stepNumber: steps.length + 1, parts: added, view,
           get cumulativeParts() { return parts.slice(scope.start, end); },
@@ -154,6 +161,20 @@ export function instructionSceneContent(packed: string, parts: LDrawPart[], hasA
     return (part.inverted ? '0 BFC INVERTNEXT\n' : '') + [1, part.colorCode, part.x, part.y, part.z, ...part.matrix, file].join(' ');
   });
   return ['0 FILE instruction-view.ldr', ...colors, ...rows, '0 NOFILE', definitions].join('\n');
+}
+
+export function stepDirection(step: LDrawStep) {
+  if (step.direction) return step.direction;
+  if (step.buildTogether) return 'Connect these pieces first, then attach them as one unit.';
+  const view = step.view;
+  if (view?.attachments.length) return assemblyInstruction(view);
+  const target = view?.scope.name || 'the model';
+  if (view && view.firstAdded === view.scope.start) {
+    return 'Start ' + target + ' with the highlighted ' + (step.parts.length === 1 ? 'piece.' : 'pieces.');
+  }
+  const piece = step.parts.length === 1 ? 'part ' + step.parts[0].filename.replace(/\.dat$/i, '').slice(0, 60)
+    : 'the ' + step.parts.length + ' highlighted pieces';
+  return 'Fit ' + piece + ' to ' + target.slice(0, 60) + ' in the orientation shown.';
 }
 
 export function assemblyInstruction(view: InstructionView) {

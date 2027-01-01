@@ -1,4 +1,4 @@
-import { assemblyInstruction } from '../instructionAssembly';
+import { assemblyInstruction, stepDirection } from '../instructionAssembly';
 import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import type { LDrawModel, LDrawPart } from '../ldrawParser';
@@ -245,19 +245,27 @@ export async function createBooklet(input: BookletInput) {
       text(pdf, 'STEP IN 3D', 185, y + 27, 7.5, true, muted, 'center');
       const assemblyLabel = step.view && assemblyInstruction(step.view);
       if (assemblyLabel) text(pdf, pdf.splitTextToSize(assemblyLabel, 150)[0], 12, y + 29, 9.5, true);
-      else if (step.buildTogether) text(pdf, 'Connect these pieces first, then attach them to the model.', 12, y + 29, 9.5, true);
-      const plateY = y + 34;
-      const picture = hasAssemblies && step.view
+      const direction = stepDirection(step);
+      pdf.setFont('helvetica', 'normal').setFontSize(9);
+      const lines: string[] = pdf.splitTextToSize(direction, 184);
+      const captionHeight = Math.min(4, lines.length) * 4;
+      lines.slice(0, 4).forEach((value, i) => text(pdf, value, 12, y + 34 + i * 4, 9));
+      const plateY = y + 36 + captionHeight;
+      const height = Math.min(plateHeight, 86 - captionHeight);
+      const scaleY = height / plateHeight;
+      const width = plateWidth * scaleY;
+      const left = 12 + (plateWidth - width) / 2;
+      const picture = (hasAssemblies || step.view?.xray) && step.view
         ? await art.step(step.parts.length, step.view) : await art.step(step.parts.length);
-      pdf.addImage(picture, 'JPEG', 12, plateY, plateWidth, plateHeight);
+      pdf.addImage(picture, 'JPEG', left, plateY, width, height);
       for (const view of views) {
-        const x = 12 + view.x;
-        const top = plateY + view.y;
+        const x = left + view.x * scaleY;
+        const top = plateY + view.y * scaleY;
         if (view.name === 'Assembly') {
-          fill(pdf, x, top, view.w, 7.1, assemblyPaper);
-          fill(pdf, x, top + view.h - 2.1, view.w, 2.1, assemblyPaper);
-        } else line(pdf, x, top, x + view.w, top);
-        text(pdf, view.name.toUpperCase(), x + 2, top + 4.7, 7.5, true, muted);
+          fill(pdf, x, top, view.w * scaleY, 7.1 * scaleY, assemblyPaper);
+          fill(pdf, x, top + view.h * scaleY - 2.1, view.w * scaleY, 2.1, assemblyPaper);
+        } else line(pdf, x, top, x + view.w * scaleY, top);
+        text(pdf, step.view?.xray && view.name === 'Assembly' ? 'X-RAY DETAIL' : view.name.toUpperCase(), x + 2, top + 4.7, 7.5, true, muted);
       }
       if (index % 2 === 0 && index + 1 < steps.length) line(pdf, 12, 145, 198, 145);
       progress(++completed, total);

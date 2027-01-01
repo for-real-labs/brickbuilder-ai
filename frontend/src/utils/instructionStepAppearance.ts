@@ -1,13 +1,38 @@
-import { Mesh, type Material, type Object3D } from 'three';
+import { LineSegments, Mesh, type Material, type Object3D } from 'three';
 
 export function createInstructionStepAppearance(parts: Object3D[], grey: Material) {
   const originalMaterials = new Map<Mesh, Material | Material[]>();
+  const edges = new Map<LineSegments, boolean>();
+  const normalOpacity = grey.opacity;
+  const normalDepth = grey.depthWrite;
+  let cutaway = false;
+  function restoreEdges() {
+    for (const [edge, visible] of edges) edge.visible = visible;
+    edges.clear();
+  }
   let visibleCount = parts.length;
   let greyCount = 0;
   let visibleStart = 0;
 
   return {
-    update(nextVisibleCount: number, nextGreyCount: number, nextStart = 0) {
+    update(nextVisibleCount: number, nextGreyCount: number, nextStart = 0, xray = false) {
+      if (xray !== cutaway) {
+        grey.opacity = xray ? 0.035 : normalOpacity;
+        grey.depthWrite = xray ? false : normalDepth;
+        grey.needsUpdate = true;
+        cutaway = xray;
+      }
+      restoreEdges();
+      if (xray) {
+        for (let i = nextStart; i < nextGreyCount; i++) {
+          parts[i].traverse(object => {
+            if (object instanceof LineSegments) {
+              edges.set(object, object.visible);
+              object.visible = false;
+            }
+          });
+        }
+      }
       for (let index = Math.min(visibleCount, nextVisibleCount); index < Math.max(visibleCount, nextVisibleCount); index++) {
         parts[index].visible = index >= nextStart && index < nextVisibleCount;
       }
@@ -33,6 +58,7 @@ export function createInstructionStepAppearance(parts: Object3D[], grey: Materia
     },
     dispose() {
       for (const [mesh, material] of originalMaterials) mesh.material = material;
+      restoreEdges();
       originalMaterials.clear();
       grey.dispose();
     },

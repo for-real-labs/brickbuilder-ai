@@ -184,13 +184,18 @@ export async function createBookletIllustrations(content: string, partCount: num
         for (let i = firstBound; i < visibleEnd; i++) progressBounds.union(bounds[i]);
         context.includeThrough(visibleStart - start);
         for (let i = visibleStart; i < visibleEnd; i++) parts[i].visible = true;
+        const detail = new THREE.Box3();
+        if (view?.xray) {
+          for (let i = visibleStart; i < visibleEnd; i++) detail.union(bounds[i]);
+          detail.expandByScalar(Math.max(20, detail.getSize(new THREE.Vector3()).length() * 0.4));
+        }
         // All six angles share a single canvas readback and JPEG encoding per step.
         const scale = 6;
         resize(plateWidth * scale, plateHeight * scale, '#ffffff');
         for (const view of views) {
           const topMargin = 7;
           const bottomMargin = 2;
-          draw(progressBounds, view.direction, view.x * scale, (plateHeight - view.y - view.h + bottomMargin) * scale,
+          draw(view.name === 'Assembly' && !detail.isEmpty() ? detail : progressBounds, view.direction, view.x * scale, (plateHeight - view.y - view.h + bottomMargin) * scale,
             view.w * scale, (view.h - topMargin - bottomMargin) * scale, view.name === 'Assembly' ? assemblyPaper : '#ffffff', visibleStart > start);
         }
         return image();
