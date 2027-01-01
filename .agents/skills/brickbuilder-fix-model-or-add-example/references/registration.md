@@ -48,7 +48,7 @@ For the approved final study, set the brief mode to `reviewed`. From the reposit
 backend/.venv/bin/python .agents/skills/brickbuilder-fix-model-or-add-example/scripts/verify_example.py "$revision" --register "$private_brief"
 ```
 
-This produces one inspectable JSON brief and one archive under `pip_premium_chatgpt/reference/portfolio/`. Compare existing records before replacing a study. Keep one active version per distinct lesson. The Standard importer rebuilds a different archive and is unnecessary for a chat save.
+This produces one inspectable JSON brief and one archive under `pip_premium_chatgpt/reference/portfolio/`. Compare existing records before replacing a study. Keep one active version per distinct lesson. Premium searches only reviewed archives for examples.
 
 ## Correct a record or link an alternative
 

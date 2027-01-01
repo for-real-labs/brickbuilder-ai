@@ -192,6 +192,13 @@ def assess(
         rows.extend(image_block(Path(folder) / (name + ".png"), side) for name in names)
         validation = Path(folder) / "validation.json"
         report = json.loads(validation.read_text()) if validation.is_file() else {}
+        if joints := report.get("mechanical_connections"):
+            rows.append(
+                say(
+                    "Measured connections (check function, no count quota): "
+                    + json.dumps(joints)
+                )
+            )
         if stock := (report.get("invention") or {}).get("rectangles"):
             rows.append(
                 say(
@@ -242,6 +249,15 @@ def assess(
             say(
                 "Check the following target features independently against the request and any input photos. Discard unsupported observations. "
                 + json.dumps(targets)
+            )
+        )
+    if plan or targets:
+        rows.append(
+            say(
+                "Prefer preserved articulation, depth and fitted details. Penalize flat "
+                "substitutes that lose them. An automatically found reference pose is "
+                "optional unless the user requested it. Require a visible user-facing "
+                "gain before recommending replacement of sophisticated construction."
             )
         )
     if record is not None:
@@ -596,6 +612,16 @@ def view_hashes(folder, names):
             yield hashlib.sha256((folder / view["overlay"]).read_bytes()).hexdigest()
 
 
+PRESERVE_CONSTRUCTION = (
+    "Preserve articulated joints, layered shaping, ribs and working load paths. "
+    "For pose differences try a listed studyRotate if available, then local edits. "
+    "Replace sophisticated construction only for a demonstrable improvement to a "
+    "user requirement. Identify the gain and how the replacement keeps the function "
+    "in a brief Lua comment. An automatic reference alone cannot justify flattening "
+    "a sculpted assembly into panels. Keep it intact if no better pose fits."
+)
+
+
 def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None, study=None):
     # A resumed run may have a draft from before target extraction was introduced.
     if not design.prepared:
@@ -710,6 +736,8 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None,
             features.blocks(design, set(review["focus"]) if review else focus, studies=studies)
         )
     ask.extend(methods)
+    if design.o.workshop:
+        ask.append(say(PRESERVE_CONSTRUCTION))
     if d and design.o.workshop and design.o.strategy == "G":
         choices = materials.shortlist(d.parts, design.o.prompt, design.surfaces)
         if choices:
@@ -736,6 +764,16 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None,
                 + str(problems)[:450]
             )
     if info.get("study_adaptation"):
+        retained = info["study_adaptation"].get("retained_by_section")
+        if retained:
+            ask.append(
+                say(
+                    "Original pieces retained by section: "
+                    + json.dumps(retained)
+                    + ". Work from these assemblies. Preserve the original joints and "
+                    "supports. Prefer local changes to coverings, extremities and color."
+                )
+            )
         ask.extend(source_comparison(folder))
     ask.append(
         say(

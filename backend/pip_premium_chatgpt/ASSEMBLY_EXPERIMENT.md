@@ -12,7 +12,7 @@ python -m pip_premium_chatgpt.engine.assemblies "$PIP_STUDWORK_JOB/catalog.json"
 python -m pytest -q tests/test_workshop_motion_fit.py tests/test_workshop_assemblies.py
 ```
 
-The publishing switch builds only from editable car programs and replay-verified portfolio records. A visual study can supply design guidance but cannot become an executable assembly. Leave generated proposals in the existing private admin review flow. Only approved recipes enter a job snapshot. The normal registration path does not publish individual job recipes.
+The publishing switch builds only from replay-verified portfolio records. A visual study can supply design guidance but cannot become an executable assembly. Leave generated proposals in the existing private admin review flow. Only approved recipes enter a job snapshot. The normal registration path does not publish individual job recipes.
 
 ## What is automatic
 

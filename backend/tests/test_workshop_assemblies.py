@@ -189,7 +189,7 @@ def test_approved_geometry_only_in_active_snapshot(tmp_path, monkeypatch):
 
 @geometry
 def test_auto_fit_then_reuse_an_approved_deck(tmp_path, monkeypatch):
-    from pip_premium_chatgpt.engine import assembly_library as library
+    from pip_premium_chatgpt.engine import assembly_library as library, opportunities
     from pip_premium_chatgpt.engine import (
         assembly_payload,
         review,
@@ -197,6 +197,9 @@ def test_auto_fit_then_reuse_an_approved_deck(tmp_path, monkeypatch):
 
     monkeypatch.setattr(library, "RUNS", tmp_path / "runs")
     library.prepare([])
+    # Use an explicit replay fixture now that cars are absent from the live index.
+    hinge = assemblies.resolve("classic-turbo:6b8aa23276d98427")
+    monkeypatch.setattr(opportunities, "catalog", lambda: [hinge.describe()])
     try:
         code = (
             STAND

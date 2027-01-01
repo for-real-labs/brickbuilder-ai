@@ -91,6 +91,11 @@ def test_opus_reopens_visible_issue_and_uses_verified_parent_only(
 
     def response(run, phase, system, messages, **kw):
         assert kw["model"] == "opus"
+        if phase.startswith("vision-"):
+            assert "Preserve articulated joints" in str(messages[-1])
+            assert "studyRotate" in str(messages[-1])
+        if phase.startswith(("critique-", "selection")):
+            assert "Penalize flat substitutes" in str(messages[-1])
         calls.append(phase)
         if phase == "target":
             return json.dumps({"subject": "shed", "features": PLAN}), "ok"

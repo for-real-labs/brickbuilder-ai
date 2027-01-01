@@ -120,3 +120,15 @@ def test_review_only_discourages_filler_in_experiment(tmp_path, monkeypatch, ena
     text = " ".join(json.loads(record.read_text())["sequence"])
     assert ("visible plate grids" in text) == enabled
     assert ('"plate": 17' in text) == enabled
+
+
+def test_matched_assemblies_precede_invention(tmp_path, monkeypatch):
+    design = SimpleNamespace(
+        path=tmp_path,
+        feature_plan={"studies": {"sections": [{"targets": [1, 2]}]}},
+        target=[{"id": 1, "section": "legs"}, {"id": 2, "section": "body"}],
+    )
+    monkeypatch.setattr(invention, "study", lambda d: pytest.fail("unnecessary invention"))
+    assert "matched assemblies" in str(invention.evidence(design))
+    design.target.append({"id": 3, "section": "ears"})
+    assert invention.uncovered(design) == [design.target[-1]]

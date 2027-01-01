@@ -18,7 +18,7 @@ from . import car_sections, provider, silhouette
 from .build import Plan
 from .ldraw import bounds, geometry
 from .parts import NAMED, TIRES, layout_colors
-from .paths import ROOT, write_json
+from .paths import write_json
 from .render import camera, render
 from .sandbox import interpret
 
@@ -759,53 +759,12 @@ def joint_view(parts, destination):
     return True
 
 
-def joint_example(path):
-    """One known-good join. Keep its donor proportions out of the shape search."""
-    from .repair import construct
-
-    example = ROOT / "examples" / "mustang-2020.lua"
-    closeup = path / "hood-example.png"
-    if not closeup.is_file():
-        if not example.is_file():
-            return []
-        donor = construct(example.read_text(), repair=False)
-        if not donor.ready() or donor.changes or donor.report["weak_links"]:
-            return []
-        if not joint_view(donor.parts, closeup):
-            return []
-        write_json(
-            path / "hood-example.json",
-            {
-                "source": str(example.relative_to(ROOT)),
-                "file": closeup.name,
-                "assembly_replayed": donor.report["assembly"]["replay_verified"],
-                "region": "hood, wing, wheel arch and lamp",
-            },
-        )
-    return [
-        provider.say(
-            "Joint reference only. The approved Mustang example below shows the fit between "
-            "the hinged hood, fixed wing and projecting arch. The long 42918 bows follow "
-            "the same curve across the moving seam. Shorter curves turn the corner into "
-            "the side. Check both the panel heights and whether the ends meet cleanly. "
-            "Use the subject photo for trim, proportions, color and lights. Keep the chosen "
-            "body, adapt the fit and ignore the example's identity and styling."
-        ),
-        provider.image_block(closeup, 620),
-    ]
-
-
 def evidence(d, study=None, focus=None):
     path = study or d.path / "body-study"
     file = path / "decision.json"
     if not file.is_file():
         return []
     choice = json.loads(file.read_text())
-    donor = []
-    if getattr(d, "lookup", False):
-        from . import coupe_examples
-
-        donor = coupe_examples.evidence(d.path / "body-study", d, focus)
     folder = path / str(choice["choice"])
     frame = "passengerFrame" if choice["layout"] == "passenger" else "roadFrame"
     brief = f"""A separate bare-body fitting stage has already chosen this baseline against the
@@ -871,12 +830,6 @@ Chosen layout and residual corrections\n""" + json.dumps(choice)
             for name in ("front", "rear", "top")
             if (folder / (name + ".png")).exists()
         ],
-        *donor,
-        *(
-            joint_example(path)
-            if not donor and choice["config"].get("flow") and getattr(d, "lookup", False)
-            else []
-        ),
     ]
 
 

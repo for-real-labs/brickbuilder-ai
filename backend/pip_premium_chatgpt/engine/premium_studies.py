@@ -233,12 +233,8 @@ def evidence(design):
         return []
     try:
         preferred = preferred_source(plan)
-        manifest = design.path / "body-study/coupe-example.json"
-        if domain == "car" and manifest.exists():
-            source = json.loads(manifest.read_text()).get("source")
-            preferred = next(
-                (key for key in CARS if source == f"examples/{key}.lua"), None
-            )
+        if domain == "car":
+            return []
         text = "\n".join(
             [
                 design.o.prompt,
@@ -250,7 +246,7 @@ def evidence(design):
             ]
         )
         name = select(text, domain, preferred)
-        if not name:
+        if not name or name in CARS:
             return []
         folder = design.path / "premium-study"
         report = build(folder, name, text)

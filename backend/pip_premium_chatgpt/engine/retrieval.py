@@ -11,7 +11,7 @@ UNAVAILABLE = (provider.BudgetError, provider.ProviderError, ValueError, sqlite3
 
 
 def begin(design, domain, *, resume=False):
-    """Create a session only after the feature inspector has supplied a real plan."""
+    """Use local keyword search on the original brief if planning failed."""
     if (
         not design.lookup
         or not hasattr(design.o, "retrieval")
@@ -26,22 +26,26 @@ def begin(design, domain, *, resume=False):
         return
     record = json.loads(path.read_text())
     if "fallback" in record:
-        return
-    layout = (record.get("vehicle") or {}).get("layout")
-    scope = layout if layout in ("passenger", "coupe") else domain
-    session = Search(design, scope, record.get("subject", ""))
+        brief = record.get("brief", "").strip()
+        if not brief:
+            return
+        session = Search(design, domain, brief, mode="keywords")
+    else:
+        layout = (record.get("vehicle") or {}).get("layout")
+        scope = layout if layout in ("passenger", "coupe") else domain
+        session = Search(design, scope, record.get("subject", ""))
     design.retrieval = session
     if not resume:
         session.prepare("draft")
 
 
 class Search:
-    def __init__(self, design, scope, subject, *, directory=CACHE):
+    def __init__(self, design, scope, subject, *, directory=CACHE, mode=None):
         self.design = design
         self.scope = scope
         self.subject = subject
         self.history = experience.load(scope, directory)
-        self.mode = design.o.retrieval
+        self.mode = mode or design.o.retrieval
         self.auto = self.mode == "auto"
         if self.mode == "auto":
             self.mode = "hybrid+sonnet" if embeddings.api_key else "keywords"

@@ -301,8 +301,25 @@ def restore(d):
         d.o.photos = tuple(str(d.path / f["file"]) for f in files)
 
 
+def completed_features(decoder, rest):
+    """Recover only complete objects at the start of an interrupted feature array."""
+    rows = []
+    rest = rest[1:].lstrip()
+    while rest.startswith("{") and len(rows) < 24:
+        try:
+            row, end = decoder.raw_decode(rest)
+        except ValueError:
+            break
+        rows.append(row)
+        rest = rest[end:].lstrip()
+        if not rest.startswith(","):
+            break
+        rest = rest[1:].lstrip()
+    return rows
+
+
 def completed_fields(text):
-    """Keep only fully decoded top-level fields when optional photo detail was cut off."""
+    """Keep decoded planning fields and complete feature rows on truncation."""
     decoder = json.JSONDecoder()
     rest = text[text.index("{") + 1:].lstrip()
     fields = {}
@@ -312,9 +329,15 @@ def completed_fields(text):
             rest = rest[end:].lstrip()
             if not isinstance(key, str) or not rest.startswith(":"):
                 break
-            value, end = decoder.raw_decode(rest[1:].lstrip())
+            payload = rest[1:].lstrip()
+            try:
+                value, end = decoder.raw_decode(payload)
+            except ValueError:
+                if key == "features" and payload.startswith("["):
+                    fields[key] = completed_features(decoder, payload)
+                break
             fields[key] = value
-            rest = rest[1:].lstrip()[end:].lstrip()
+            rest = payload[end:].lstrip()
             if not rest.startswith(","):
                 break
             rest = rest[1:].lstrip()
@@ -370,11 +393,11 @@ def prepare(d):
             [dict(role="user", content=original(d))],
             model=data["model"],
             effort="low",
-            max_tokens=7600 if car else 5200,
+            max_tokens=8000,
             cap=limit,
         )
         (d.path / "target.txt").write_text(text)
-        if status == "max_tokens" and data["photos"] and not car:
+        if status == "max_tokens":
             raw = completed_fields(text)
             data["truncated_after"] = list(raw)[-1]
         elif status == "ok":

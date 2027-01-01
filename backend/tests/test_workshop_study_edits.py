@@ -25,7 +25,7 @@ def design(prompt, domain="bird", **studies):
 
 
 def test_only_use_relevant_editable_sources():
-    assert study_edits.candidate(design("Porsche patrol", "car")) == "classic-turbo"
+    assert study_edits.candidate(design("Porsche patrol", "car")) is None
     assert (
         study_edits.candidate(
             design("A nest in a maple", sections=[{"parent": "reviewed-maple-slender"}])
@@ -313,3 +313,68 @@ def test_shorter_beams_are_verified_before_being_offered():
     options = list(study_tools.compact_roots(model, graph))
     assert any("bill:" in line and "3020" in line for line in options)
     assert not list(study_tools.compact_roots(model, [{} for _ in model]))
+
+
+@geometry
+def test_rotate_attached_wings_without_rebuilding():
+    name = "medieval-dragon-31161"
+    model, digest = study_edits.base(name)
+    before = [p.line() for p in model]
+    menu = study_edits.instructions(name)
+    calls = [
+        line.split()[0]
+        for line in menu.splitlines()
+        if line.startswith("studyRotate(") and " wings," in line
+    ]
+    assert len(calls) == 2
+    start = f'editStudy("{name}","{digest}")\n'
+    draft = repair.construct(start + "\n".join(calls))
+    assert draft.ready() and draft.report["assembly"]["replay_verified"]
+    assert draft.report["mechanical_connections"]["pin"] == 32
+    assert draft.report["mechanical_connections"]["snap"] == 2
+    assert draft.report["study_adaptation"]["added"] == []
+    assert [p.line() for p in model] == before
+    changed = [
+        (a, b) for a, b in zip(model, draft.parts, strict=True) if a.line() != b.line()
+    ]
+    assert len(changed) == 186
+    assert all(a.section == "wings" and a.part == b.part for a, b in changed)
+    assert any(a.xyz[1] + 50 < b.xyz[1] for a, b in changed)
+    for invalid in [
+        'studyRotate("unknown")',
+        calls[0],
+        'studyShift("wings",0,8,0)',
+        'studyPlan("wings","replace","new wings")',
+    ]:
+        with pytest.raises(ValueError, match="rotation|rotated"):
+            repair.construct(start + calls[0] + "\n" + invalid)
+
+
+@geometry
+def test_animal_keeps_original_leg_frames_and_mounts():
+    name = "medieval-dragon-31161"
+    model, digest = study_edits.base(name)
+    assert digest == study_tools.DRAGON_FRAME
+    assert not study_tools.animal_interfaces(model, "different revision")
+    menu = study_edits.instructions(name, "a dog")
+    assert "Keep all ankle joints" in menu
+    src = f'editStudy("{name}","{digest}")\n'
+    pads = []
+    for i, p in enumerate(model, 1):
+        if p.section == "legs" and p.part in ("53451", "23443", "15712"):
+            src += f"studyRemove({i})\n"
+            if p.part == "15712":
+                pads.append(p)
+                src += f'studyLocal({i},"3070b",19,0,0,0)\n'
+    draft = repair.construct(src)
+    assert draft.ready() and draft.report["assembly"]["replay_verified"]
+    meta = draft.report["study_adaptation"]
+    assert meta["retained_by_section"]["torso"] == 115
+    assert meta["retained_by_section"]["legs"] == 185
+    assert len(pads) == 12
+    for old, new in zip(pads, draft.parts[-12:], strict=True):
+        assert new.part == "3070b" and new.color == 19
+        assert (old.matrix == new.matrix).all() and (old.xyz == new.xyz).all()
+    for index in [0, len(model) + 1]:
+        with pytest.raises(ValueError, match="frame index"):
+            repair.construct(src + f'studyLocal({index},"3070b",19,0,0,0)')
