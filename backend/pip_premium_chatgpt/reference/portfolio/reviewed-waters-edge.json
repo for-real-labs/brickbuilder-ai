@@ -22,7 +22,16 @@
     "brick built sculpture",
     "bent knees",
     "reaching forward",
-    "grey hair"
+    "grey hair",
+    "articulated",
+    "bent elbows",
+    "seated pose",
+    "ball joints",
+    "hip",
+    "limbs",
+    "hinged arms",
+    "human proportions",
+    "torso"
   ],
   "sections": [
     {
@@ -1124,5 +1133,16 @@
   "lesson": "Establish the seat height and shoe clearance before building the pelvis. Keep the head about half the span of the shoulders. Lean the torso and head forward and aim the hands at the prop. The dog and pond are separate subjects.",
   "limitations": "Revision 22 adapts the illustrated model to stocked parts. Source step ranges identify subjects only. Placement numbers refer to the 516-piece replay order. The full scene passed digital replay. Individual sections require their host connections. Motion and physical strength remain untested.",
   "placement_sha256": "e068f1ec0791f3414529466e04210b3cdb7f4496f0ae998a382cce3de88a290c",
-  "ordered_sha256": "8dc99352d0f6814068a92fe6cb69167a8e5c2a59e2f64bac426e523d4bc42758"
+  "ordered_sha256": "8dc99352d0f6814068a92fe6cb69167a8e5c2a59e2f64bac426e523d4bc42758",
+  "part_keywords": {
+    "87087": [
+      "Brick 1 x 1 with Stud on 1 Side"
+    ],
+    "4070": [
+      "Brick 1 x 1 with Headlight"
+    ],
+    "37762": [
+      "Cylinder 1 x 1.333 with 0.5L Bar and Bar Hole"
+    ]
+  }
 }

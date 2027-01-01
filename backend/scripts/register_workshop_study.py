@@ -8,7 +8,7 @@ from pathlib import Path
 from pip_premium_chatgpt.engine import features, ldraw, physical
 from pip_premium_chatgpt.engine.paths import REF
 from pip_premium_chatgpt.engine.portfolio import fingerprint
-from pip_premium_chatgpt.engine.study_keywords import expanded
+from pip_premium_chatgpt.engine.study_keywords import expanded, require_metadata
 from scripts.build_pip_portfolio import Book
 
 
@@ -32,7 +32,11 @@ def variant(entry, kind, domain, key):
 
     parent = entry.get("variant_of")
     condition = entry.get("use_when")
-    if not isinstance(condition, str) or not condition.strip() or not isinstance(parent, str):
+    if (
+        not isinstance(condition, str)
+        or not condition.strip()
+        or not isinstance(parent, str)
+    ):
         raise ValueError("A variant needs an original ID and a fit condition")
     library = portfolio.catalog() if kind == "section" else techniques.choices()
     base = library.get(parent)
@@ -47,7 +51,10 @@ def variant(entry, kind, domain, key):
 
 def register(parts, brief, *, directory=REF / "portfolio"):
     key = brief["id"]
-    if not re.fullmatch("[a-z][a-z0-9-]{1,55}", key) or brief["domain"] not in features.DOMAINS:
+    if (
+        not re.fullmatch("[a-z][a-z0-9-]{1,55}", key)
+        or brief["domain"] not in features.DOMAINS
+    ):
         raise ValueError("Use a safe slug and a known domain")
     if not all(
         isinstance(brief.get(k), str) and brief[k].strip()
@@ -74,7 +81,9 @@ def register(parts, brief, *, directory=REF / "portfolio"):
         ):
             raise ValueError("This build does not pass workshop assembly checks")
     name = mode + "-" + key
-    advisory = "Visual reference only. Connections and assembly unverified. " if visual else ""
+    advisory = (
+        "Visual reference only. Connections and assembly unverified. " if visual else ""
+    )
     flags = {"visual_only": True, "replay_verified": False} if visual else {}
     book = Book(name)
     credit = {
@@ -84,13 +93,27 @@ def register(parts, brief, *, directory=REF / "portfolio"):
         "placement_sha256": identity,
         "replay_verified": not visual,
     }
+    if not visual:
+        from pip_premium_chatgpt.engine import figure
+
+        credit["construction"] = {
+            "joint_pairs": len(report.get("joint_pairs", [])),
+            "shaped_fraction": round(
+                sum(p.part not in figure.BASIC for p in parts) / len(parts), 4
+            ),
+            "curved_parts": sum(p.part in figure.CURVES for p in parts),
+        }
     book.add(
         name,
         "model",
         brief["domain"],
         brief["title"],
         expanded(
-            brief["domain"], brief, brief["shape"], {p.part for p in parts}, title=brief["title"]
+            brief["domain"],
+            brief,
+            brief["shape"],
+            {p.part for p in parts},
+            title=brief["title"],
         ),
         advisory + brief["lesson"],
         "Study the silhouette."
@@ -109,14 +132,18 @@ def register(parts, brief, *, directory=REF / "portfolio"):
             or not section["lesson"].strip()
             or not section["feature"].strip()
         ):
-            raise ValueError("A section needs an exact placement selection and a lesson")
+            raise ValueError(
+                "A section needs an exact placement selection and a lesson"
+            )
         source = name + "-" + section["id"]
         selected = [parts[i - 1] for i in indices]
         book.add(
             source,
             "section",
             brief["domain"],
-            expanded(brief["domain"], section, section["feature"], {p.part for p in selected}),
+            expanded(
+                brief["domain"], section, section["feature"], {p.part for p in selected}
+            ),
             brief["title"],
             advisory + section["lesson"],
             "Study proportions." if visual else "Study the connection to the host.",
@@ -138,7 +165,9 @@ def register(parts, brief, *, directory=REF / "portfolio"):
                 isinstance(technique.get(field), str) and technique[field].strip()
                 for field in ("id", "feature", "shape", "how", "benefit")
             ):
-                raise ValueError("A technique needs an identifier, cues, steps and benefit")
+                raise ValueError(
+                    "A technique needs an identifier, cues, steps and benefit"
+                )
             used = technique.get("parts", inventory)
             if not used or not isinstance(used, list) or set(used) - set(inventory):
                 raise ValueError("Technique cites parts outside its section")
@@ -151,7 +180,9 @@ def register(parts, brief, *, directory=REF / "portfolio"):
                 technique["shape"],
                 advisory + technique["how"],
                 technique["benefit"],
-                parts_list=[part for part in used if part in book.records[source]["parts"]],
+                parts_list=[
+                    part for part in used if part in book.records[source]["parts"]
+                ],
                 **flags,
                 studies=[source],
                 **variant(technique, "technique", brief["domain"], method),
@@ -159,6 +190,8 @@ def register(parts, brief, *, directory=REF / "portfolio"):
                 author=brief["author"],
                 license=brief["license"],
             )
+    if not visual:
+        require_metadata(brief)
     if (directory / f"{name}.zip").exists():
         raise FileExistsError(
             "Use a new revision ID or explicitly compare the replacement in a separate directory"
@@ -166,7 +199,11 @@ def register(parts, brief, *, directory=REF / "portfolio"):
     if visual:
         directory.mkdir(parents=True, exist_ok=True)
         with (directory / f"{name}.ldr").open("x") as model:
-            for label in (brief["title"], "Author: " + brief["author"], brief["license"]):
+            for label in (
+                brief["title"],
+                "Author: " + brief["author"],
+                brief["license"],
+            ):
                 model.write("0 " + " ".join(label.split()) + "\n")
             model.write("0 Visual reconstruction. Assembly unverified.\n")
             model.writelines(p.line() + "\n" for p in parts)

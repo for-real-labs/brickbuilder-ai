@@ -31,14 +31,24 @@ from pip_premium_chatgpt.engine.paths import LIB, REF, write_json
 from scripts.build_pip_portfolio import slug
 from scripts.register_workshop_study import fingerprint, register
 
-HAS_LIBRARY = pytest.mark.skipif(not (LIB / "parts/3001.dat").is_file(), reason="Needs LDraw")
+HAS_LIBRARY = pytest.mark.skipif(
+    not (LIB / "parts/3001.dat").is_file(), reason="Needs LDraw"
+)
 
 
 def design(tmp_path, subject, heading, detail):
-    d = designer.Design(designer.Options("portfolio", subject, workshop=True, retrieval="keywords"))
+    d = designer.Design(
+        designer.Options("portfolio", subject, workshop=True, retrieval="keywords")
+    )
     d.path = tmp_path
     d.target = [
-        {"id": 1, "section": heading, "detail": detail, "source": "photo", "priority": "essential"}
+        {
+            "id": 1,
+            "section": heading,
+            "detail": detail,
+            "source": "photo",
+            "priority": "essential",
+        }
     ]
     write_json(tmp_path / "target.json", {"subject": subject, "features": d.target})
     features.refresh(d, subject)
@@ -47,9 +57,9 @@ def design(tmp_path, subject, heading, detail):
 
 def test_standard_registries_are_complete_and_independently_retrievable():
     catalog = portfolio.catalog()
-    assert {(v["helper"], v["style"]) for v in catalog.values() if v["kind"] == "style"} == {
-        (k, style) for k, h in HELPERS.items() for style in h.styles
-    }
+    assert {
+        (v["helper"], v["style"]) for v in catalog.values() if v["kind"] == "style"
+    } == {(k, style) for k, h in HELPERS.items() for style in h.styles}
     assert {k for k, v in catalog.items() if v["kind"] == "recipe"} == {
         "recipe-" + slug(k.removesuffix(" recipe")) for k in CATALOG
     }
@@ -78,7 +88,8 @@ def test_standard_registries_are_complete_and_independently_retrievable():
                 misses.append(key)
             if row["kind"] in ("recipe", "lesson"):
                 assert row["studies"] and all(
-                    catalog[j].get("count") or catalog[j].get("source_count") for j in row["studies"]
+                    catalog[j].get("count") or catalog[j].get("source_count")
+                    for j in row["studies"]
                 )
         else:
             assert portfolio.document(row) in hit
@@ -125,14 +136,18 @@ def test_archive_images_and_subassemblies_refer_to_real_placements():
                 if row["kind"] in ("recipe", "lesson"):
                     continue
                 if row.get("visual_only"):
-                    assert row["source_count"] > 0 and key + ".json" not in book.namelist()
+                    assert (
+                        row["source_count"] > 0 and key + ".json" not in book.namelist()
+                    )
                     with Image.open(BytesIO(book.read(key + ".webp"))) as image:
                         image.verify()
                     continue
                 sample = json.loads(book.read(key + ".json"))
                 assert len(sample["placements"]) == row["count"] > 0
                 assert sample["sample"] and max(sample["sample"]) < row["count"]
-                assert {x[0] for x in sample["studs_index_xyz_normal"]} <= set(sample["sample"])
+                assert {x[0] for x in sample["studs_index_xyz_normal"]} <= set(
+                    sample["sample"]
+                )
                 with Image.open(BytesIO(book.read(key + ".webp"))) as image:
                     image.verify()
                 if "parent" in row:
@@ -217,7 +232,9 @@ def test_sections_and_techniques_reach_designer_and_notes(
     content = features.blocks(d) + methods
     text = "\n".join(b.get("text", "") for b in content)
     assert expected in text and section in text
-    assert any(b.get("type") == "image" and b.path.name == section + ".webp" for b in content)
+    assert any(
+        b.get("type") == "image" and b.path.name == section + ".webp" for b in content
+    )
     record = notes.describe(tmp_path)
     assert record["construction_studies"] == plan
     assert expected in record["offered"]["draft"]
@@ -232,7 +249,12 @@ def test_generic_and_wrong_family_matches_cannot_take_over(tmp_path):
     assert not any("car-" in s["id"] for s in other.feature_plan["studies"]["sections"])
     assert not any("car-" in str(v) for v in other.feature_plan["studies"].values())
     assert "style-wheels" not in str(techniques.suggestions(other))
-    assert techniques.applied(["style-roof-gable"], "-- @technique style-roof-gable | Listed") == []
+    assert (
+        techniques.applied(
+            ["style-roof-gable"], "-- @technique style-roof-gable | Listed"
+        )
+        == []
+    )
 
 
 def test_review_can_find_a_different_study_and_preserve_its_reason(tmp_path):
@@ -283,7 +305,9 @@ def test_lua_fixtures_round_trip_exact_geometry():
             expected = []
             for line in data["placements"]:
                 color, pos, rot, part = ldraw.read1(line)
-                expected.append(ldraw.Instance(part[:-4], color, pos - [10, 0, 10], rot).line())
+                expected.append(
+                    ldraw.Instance(part[:-4], color, pos - [10, 0, 10], rot).line()
+                )
             actual, _ = build.Plan(sandbox.interpret("\n".join(row["lua"]))).compile()
             assert Counter(p.line() for p in actual) == Counter(expected), key
             checked += 1
@@ -300,7 +324,9 @@ def test_each_reviewed_build_replays_and_sections_are_exact(path):
         lines = json.loads(book.read(path.stem + ".json"))["placements"]
         for section in brief["sections"]:
             selected = json.loads(book.read(path.stem + "-" + section["id"] + ".json"))
-            assert selected["placements"] == [lines[i - 1] for i in section["placements"]]
+            assert selected["placements"] == [
+                lines[i - 1] for i in section["placements"]
+            ]
     parts = []
     for line in lines:
         color, xyz, matrix, key = ldraw.read1(line)
@@ -328,7 +354,8 @@ def test_small_bird_crown_is_level_and_keeps_the_requested_green():
 def test_teal_peacock_supports_stay_connected_when_a_finish_is_missing():
     from pip_premium_chatgpt.engine import repair
 
-    draft = repair.construct("""
+    draft = repair.construct(
+        """
         local neck = keelFrame(0,0,10,1,321,272,3,321)
         section("feet")
         talons(-2,1,0,14,14)
@@ -339,7 +366,9 @@ def test_teal_peacock_supports_stay_connected_when_a_finish_is_missing():
         bib(0,8,15,1)
         crown(0,7,neck,1,15,14,3,1,272)
         plumes(0,0,10,5,3,22,27,5,27,321)
-    """, repair=False)
+    """,
+        repair=False,
+    )
     assert draft.ready() and draft.report["assembly"]["replay_verified"]
     assert not draft.report["weak_links"]
     assert all(str(p.color) in stock.db("available")[p.part] for p in draft.parts)
@@ -366,14 +395,26 @@ def test_study_refuses_wrong_build_or_unsafe_id(tmp_path):
 
 def test_part_numbers_find_the_studied_section_and_measured_method(tmp_path):
     d = design(
-        tmp_path, "brown lakehouse", "wood cladding", "Use 30136 to suggest horizontal boards"
+        tmp_path,
+        "brown lakehouse",
+        "wood cladding",
+        "Use 30136 to suggest horizontal boards",
     )
     plan = d.feature_plan["studies"]
     assert "reviewed-autumn-lakehouse-walls" in str(plan)
     prompts = techniques.suggestions(d)
     assert "lesson-autumn-lakehouse-board-siding" in str(prompts)
-    assert "30136" in d.retrieval.hits[1]["technique:lesson-autumn-lakehouse-board-siding"]["parts"]
-    assert hybrid.part_numbers("98138p0y, 3069b, 30136") == {"98138p0y", "3069b", "30136"}
+    assert (
+        "30136"
+        in d.retrieval.hits[1]["technique:lesson-autumn-lakehouse-board-siding"][
+            "parts"
+        ]
+    )
+    assert hybrid.part_numbers("98138p0y, 3069b, 30136") == {
+        "98138p0y",
+        "3069b",
+        "30136",
+    }
     assert features.subject("A colorful beetle") == "insect"
     assert features.subject("Volkswagen Beetle") == "car"
 
@@ -387,7 +428,9 @@ def test_all_learned_part_ids_come_from_their_supporting_section():
         assert techniques.choices()[row["id"]]["advisory"]
 
 
-def test_specialized_openings_stay_with_their_host_and_context_is_not_a_section(tmp_path):
+def test_specialized_openings_stay_with_their_host_and_context_is_not_a_section(
+    tmp_path,
+):
     for key, scope in [
         ("style-door-car-tall", "car"),
         ("style-window-plane", "flight"),
@@ -396,12 +439,17 @@ def test_specialized_openings_stay_with_their_host_and_context_is_not_a_section(
         row = techniques.choices()[key]
         assert not hybrid.compatible(row, {"study-architecture"}, {})
         assert hybrid.compatible(row, {"study-" + scope}, {})
-    d = design(tmp_path, "lakehouse", "front door", "tall glazed door below a shallow roof")
+    d = design(
+        tmp_path, "lakehouse", "front door", "tall glazed door below a shallow roof"
+    )
     offered = str(techniques.suggestions(d))
     assert "style-door-car" not in offered and "style-window-plane" not in offered
     assert "roof" not in d.feature_plan["studies"]["sections"][0]["id"]
     other = design(
-        tmp_path / "other", "glass mountain cabin", "conifers", "Fir trees behind the roof"
+        tmp_path / "other",
+        "glass mountain cabin",
+        "conifers",
+        "Fir trees behind the roof",
     )
     assert "frame-roof" not in str(other.feature_plan["studies"])
 
@@ -424,20 +472,25 @@ def test_linked_methods_compare_close_fits_only_for_review():
     assert len(hybrid.methods(hits, catalog, mounts, {}, {}, compare=True)) == 1
 
 
-def test_linked_sections_reach_the_designer_and_notes_only_on_a_relevant_review(tmp_path):
+def test_linked_sections_reach_the_designer_and_notes_only_on_a_relevant_review(
+    tmp_path,
+):
     from types import SimpleNamespace
 
     base, alt = "reviewed-toco-toucan-bill", "reviewed-perched-toucan-bill"
     target = [{"id": 1, "section": "bill", "detail": "beak"}]
     hits = {
-        "section:study/" + key: {"score": 0.92, "matches": ["bill", "beak"]} for key in (base, alt)
+        "section:study/" + key: {"score": 0.92, "matches": ["bill", "beak"]}
+        for key in (base, alt)
     }
     search = SimpleNamespace(subject="bird", hits={1: hits})
     first = portfolio.select("bird", target, search)
     assert len(first["sections"]) == 1
     review = portfolio.select("bird", target, search, {1: {"observed": "blunt beak"}})
     assert {r["id"] for r in review["sections"]} == {base, alt}
-    assert review["sections"][1]["search"]["alternative_to"] == review["sections"][0]["id"]
+    assert (
+        review["sections"][1]["search"]["alternative_to"] == review["sections"][0]["id"]
+    )
     blocks = portfolio.blocks(SimpleNamespace(path=tmp_path), {1}, review)
     assert len([b for b in blocks if b.get("type") == "image"]) == 2
     assert "Compare fit and choose one" in str(blocks)
@@ -446,10 +499,17 @@ def test_linked_sections_reach_the_designer_and_notes_only_on_a_relevant_review(
 def test_reject_unknown_and_recursive_variants():
     from scripts.register_workshop_study import variant
 
-    for original in ("missing-original", "reviewed-perched-toucan-bill", "reviewed-toco-toucan"):
+    for original in (
+        "missing-original",
+        "reviewed-perched-toucan-bill",
+        "reviewed-toco-toucan",
+    ):
         with pytest.raises(ValueError):
             variant(
-                {"variant_of": original, "use_when": "a taper is needed"}, "section", "bird", "new"
+                {"variant_of": original, "use_when": "a taper is needed"},
+                "section",
+                "bird",
+                "new",
             )
 
 
@@ -501,7 +561,8 @@ def test_local_keywords_reach_designer_without_fishing_terms(tmp_path, monkeypat
         "domain": "figure",
         "title": "Fisherman",
         "shape": "seated",
-        "keywords": ["human"],
+        "keywords": ["human", "adult"],
+        "part_keywords": {"3001": ["core"]},
         "author": "Test",
         "license": "MIT",
         "lesson": "Test fixture",
@@ -510,8 +571,8 @@ def test_local_keywords_reach_designer_without_fishing_terms(tmp_path, monkeypat
         "sections": [],
     }
     for name in ("head", "torso", "foot", "hand"):
-        aliases = {"3001": ["handle support"]} if name == "hand" else {}
-        cues = ["grip"] if name == "hand" else []
+        aliases = {"3001": ["handle support" if name == "hand" else name + " core"]}
+        cues = [name, "grip" if name == "hand" else name + " contour"]
         brief["sections"].append(
             {
                 "id": name,
@@ -537,7 +598,9 @@ def test_local_keywords_reach_designer_without_fishing_terms(tmp_path, monkeypat
     directory = tmp_path / "portfolio"
     register(parts, brief, directory=directory)
     for archive in (REF / "portfolio").glob("*.zip"):
-        if not archive.name.startswith("visual-"):
+        # Exercise the new brief independently of the richer real figure.
+        # Competition between registered figures is covered by test_workshop_variations.
+        if not archive.name.startswith(("visual-", "reviewed-waters-edge.")):
             (directory / archive.name).symlink_to(archive)
     monkeypatch.setattr(portfolio, "REF", tmp_path)
     portfolio.catalog.cache_clear()
@@ -555,11 +618,15 @@ def test_local_keywords_reach_designer_without_fishing_terms(tmp_path, monkeypat
             plan = d.feature_plan["studies"]
             if subject in {"humanoid", "human", "person"}:
                 assert plan["model"]["title"] == "Fisherman"
-            assert [s["id"] for s in plan["sections"]] == ["reviewed-test-angler-" + section]
+            assert [s["id"] for s in plan["sections"]] == [
+                "reviewed-test-angler-" + section
+            ]
             assert "reviewed-test-angler-" + section in str(features.blocks(d))
             assert "lesson-test-angler-" + section in str(techniques.suggestions(d))
         other = design(tmp_path / "other", "bird", "feet", "")
-        assert "test-angler" not in str(features.blocks(other) + techniques.suggestions(other))
+        assert "test-angler" not in str(
+            features.blocks(other) + techniques.suggestions(other)
+        )
     finally:
         portfolio.catalog.cache_clear()
         techniques.choices.cache_clear()
@@ -581,7 +648,9 @@ def test_part_aliases_are_scoped_and_bounded():
             expanded("figure", invalid, "hand", ["3001"])
 
 
-def test_fisherman_matches_validated_source_and_measured_sections(tmp_path, monkeypatch):
+def test_fisherman_matches_validated_source_and_measured_sections(
+    tmp_path, monkeypatch
+):
     path = REF / "portfolio/reviewed-waters-edge.json"
     brief = json.loads(path.read_text())
     parts = ldraw.load(REF.parents[1] / "tests/fixtures/waters-edge-r22.ldr")
@@ -627,7 +696,10 @@ def test_visual_registration_requires_no_physical_profiles(tmp_path, monkeypatch
     monkeypatch.setattr(physical, "analyze", lambda _: pytest.fail("unexpected replay"))
     register(parts, brief, directory=tmp_path)
     name = "visual-" + brief["id"]
-    assert fingerprint(ldraw.load(tmp_path / f"{name}.ldr"), ordered=True) == brief["ordered_sha256"]
+    assert (
+        fingerprint(ldraw.load(tmp_path / f"{name}.ldr"), ordered=True)
+        == brief["ordered_sha256"]
+    )
     with ZipFile(tmp_path / f"{name}.zip") as book:
         rows = json.loads(book.read("index.json"))
         assert len(rows) == 33 and rows[name]["source_count"] == 516
@@ -638,7 +710,12 @@ def test_visual_registration_requires_no_physical_profiles(tmp_path, monkeypatch
 @pytest.mark.parametrize(
     "subject,query,section,method",
     [
-        ("old man sitting on chair", "seated posture", "seated-figure", "seated-proportions"),
+        (
+            "old man sitting on chair",
+            "seated posture",
+            "seated-figure",
+            "seated-proportions",
+        ),
         ("older person", "tilted neck", "neck", "tilted-neck"),
         ("fisherman", "round stool", "stool", "round-perch"),
         ("fisherman", "flowers", "pond-plants", "floating-foliage"),
@@ -659,7 +736,9 @@ def test_visual_registration_requires_no_physical_profiles(tmp_path, monkeypatch
         ("fisherman", "terrier", "dog", "raised-ears"),
     ],
 )
-def test_measured_fisherman_sections_reach_designer(tmp_path, subject, query, section, method):
+def test_measured_fisherman_sections_reach_designer(
+    tmp_path, subject, query, section, method
+):
     d = design(tmp_path, subject, query, "")
     blocks = str(features.blocks(d))
     assert "reviewed-waters-edge-" + section in blocks

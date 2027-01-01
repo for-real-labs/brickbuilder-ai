@@ -9,7 +9,9 @@ from pip_premium_chatgpt.engine import figure, ldraw, review, techniques
 from pip_premium_chatgpt.engine.repair import construct
 from pip_premium_chatgpt.engine.sandbox import interpret
 
-geometry = pytest.mark.skipif(not (ldraw.LIB / "parts/3001.dat").is_file(), reason="Needs LDraw")
+geometry = pytest.mark.skipif(
+    not (ldraw.LIB / "parts/3001.dat").is_file(), reason="Needs LDraw"
+)
 FRAME = """
 section("torso")
 box(-2,-1,0,4,4,33,4)
@@ -36,7 +38,13 @@ def test_suggestions_respect_subject():
 
 @pytest.mark.parametrize(
     "side,upper,length,bend",
-    [("X", 1, 4, 40), ("R", -1, 4, 40), ("L", 1, 5, 40), ("R", 2, 6, 161), ("L", 3, 8, 120)],
+    [
+        ("X", 1, 4, 40),
+        ("R", -1, 4, 40),
+        ("L", 1, 5, 40),
+        ("R", 2, 6, 161),
+        ("L", 3, 8, 120),
+    ],
 )
 def test_bounds(side, upper, length, bend):
     with pytest.raises(ValueError):
@@ -45,7 +53,8 @@ def test_bounds(side, upper, length, bend):
 
 @geometry
 @pytest.mark.parametrize(
-    "upper,length,bend", [(0, 8, 25), (1, 4, -45), (2, 6, 25), (3, 4, 90), (3, 6, 135), (4, 4, 160)]
+    "upper,length,bend",
+    [(0, 8, 25), (1, 4, -45), (2, 6, 25), (3, 4, 90), (3, 6, 135), (4, 4, 160)],
 )
 def test_mirrored_elbows(upper, length, bend):
     code = FRAME + "".join(
@@ -66,7 +75,9 @@ def test_mirrored_elbows(upper, length, bend):
 
 @geometry
 def test_incomplete_model_gets_no_credit(tmp_path):
-    (tmp_path / "feature-studies.json").write_text(json.dumps({"domain": "figure", "features": []}))
+    (tmp_path / "feature-studies.json").write_text(
+        json.dumps({"domain": "figure", "features": []})
+    )
     (tmp_path / "techniques").mkdir()
     (tmp_path / "techniques/draft.json").write_text(
         json.dumps({"shown": {"lesson-waters-edge-bent-arms": [2]}})
@@ -89,7 +100,10 @@ def test_annotation_is_intent_only():
     def verdict(note):
         return figure.inspect(draft.parts, draft.report, note, True)
 
-    assert verdict("-- @technique ball-elbow | curved")["elbow_status"] == "no verified elbow"
+    assert (
+        verdict("-- @technique ball-elbow | curved")["elbow_status"]
+        == "no verified elbow"
+    )
     declared = verdict("-- @rigid-arms statue carved from stone")
     assert declared["elbow_status"] == "declared rigid"
     assert not declared["elbow_pairs"]
@@ -99,7 +113,9 @@ def test_annotation_is_intent_only():
 def test_boot_supports_a_custom_ankle():
     methods = []
     draft = construct(
-        'section("boots") figureBoot(0,0,0,0,70) brick(0,0,4,2,2,19)', repair=False, methods=methods
+        'section("boots") figureBoot(0,0,0,0,70) brick(0,0,4,2,2,19)',
+        repair=False,
+        methods=methods,
     )
     assert draft.ready()
     assert methods == ["curved-boot"]
@@ -159,7 +175,9 @@ def test_more_of_the_same_part_does_not_improve_the_score():
 
 
 @pytest.mark.parametrize("plain_mean,winner", [(7, "shaped"), (7.5, "plain")])
-def test_craft_only_swings_a_close_visual_vote(tmp_path, monkeypatch, plain_mean, winner):
+def test_craft_only_swings_a_close_visual_vote(
+    tmp_path, monkeypatch, plain_mean, winner
+):
     options = SimpleNamespace(
         critique_model="opus",
         selection_model="opus",
@@ -168,7 +186,9 @@ def test_craft_only_swings_a_close_visual_vote(tmp_path, monkeypatch, plain_mean
         photos=[],
         cap=2,
     )
-    design = SimpleNamespace(o=options, target=[], path=tmp_path, outlines=[], examples=[])
+    design = SimpleNamespace(
+        o=options, target=[], path=tmp_path, outlines=[], examples=[]
+    )
     monkeypatch.setattr(review, "view_hashes", lambda folder, names: [folder.name])
     monkeypatch.setattr(
         review,
@@ -225,7 +245,10 @@ def test_study_scale_excludes_scenery_and_starts_with_mounts(whole):
 def test_mixed_pose_keeps_both_joint_evidence_and_fixed_arm_explanation():
     parts = [SimpleNamespace(section="left elbow", part=i) for i in ("14417", "14418")]
     status, pairs, reason = figure.elbow_evidence(
-        parts, {"joint_pairs": [(0, 1)]}, "-- @rigid-arms fixed right palm for wave", True
+        parts,
+        {"joint_pairs": [(0, 1)]},
+        "-- @rigid-arms fixed right palm for wave",
+        True,
     )
     assert status == "ball alternative"
     assert len(pairs) == 1
@@ -254,7 +277,10 @@ def test_disconnected_detail_does_not_blame_the_ball_or_skip_final_replay():
 def test_truncated_photo_keeps_complete_features_only():
     from pip_premium_chatgpt.engine.targets import completed_fields
 
-    raw = {"subject": "standing man", "features": [{"section": "elbow", "detail": "angled"}]}
+    raw = {
+        "subject": "standing man",
+        "features": [{"section": "elbow", "detail": "angled"}],
+    }
     text = json.dumps(raw)[:-1] + ', "surfaces": [{"section": "leg'
     assert completed_fields(text) == raw
     with pytest.raises(ValueError, match="Incomplete photo feature"):
@@ -267,7 +293,9 @@ def test_early_study_plan_precedes_fill_and_survives_revision(tmp_path, monkeypa
 
     design = Design(Options("scale", "a man", workshop=True), lookup=False)
     design.path = tmp_path
-    design.target = [{"section": "face", "id": 1, "detail": "nose", "source": "request"}]
+    design.target = [
+        {"section": "face", "id": 1, "detail": "nose", "source": "request"}
+    ]
     design.feature_plan = {
         "domain": "figure",
         "studies": {"sections": [{"id": "reviewed-waters-edge-head"}]},
@@ -283,7 +311,9 @@ def test_early_study_plan_precedes_fill_and_survives_revision(tmp_path, monkeypa
 
 
 @geometry
-@pytest.mark.parametrize("width,height", [(2, 5), (4, 5), (2, 10), (4, 10), (2, 15), (4, 15)])
+@pytest.mark.parametrize(
+    "width,height", [(2, 5), (4, 5), (2, 10), (4, 10), (2, 15), (4, 15)]
+)
 @pytest.mark.parametrize("lateral", [False, True])
 def test_opposed_contour_panels(width, height, lateral):
     faces = [(0, 0, "L"), (1, 0, "R")] if lateral else [(0, 0, "B"), (0, 1, "F")]
@@ -342,7 +372,9 @@ def test_unsupported_shell_geometry_rejected(code):
 
 
 @geometry
-@pytest.mark.parametrize("w,d,expected", [(1, 2, "22886"), (2, 2, "30145"), (4, 1, "49311")])
+@pytest.mark.parametrize(
+    "w,d,expected", [(1, 2, "22886"), (2, 2, "30145"), (4, 1, "49311")]
+)
 def test_supports_keep_attachment_planes(w, d, expected):
     src = f"""
     section("torso")
@@ -368,7 +400,12 @@ def test_packing_preserves_sections_colors_gaps_and_mounted_curves():
 
     parts = [
         standard("3005", x, 0, 0, c, "B", label)
-        for x, c, label in [(0, 4, "arm"), (1, 15, "arm"), (2, 15, "glove"), (4, 15, "glove")]
+        for x, c, label in [
+            (0, 4, "arm"),
+            (1, 15, "arm"),
+            (2, 15, "glove"),
+            (4, 15, "glove"),
+        ]
     ]
     assert compact(parts) == parts
     src = """
@@ -383,9 +420,9 @@ def test_packing_preserves_sections_colors_gaps_and_mounted_curves():
     after = construct(src + 'fitStock("continuous")')
     assert before.ready() and after.ready()
     assert len(after.parts) < len(before.parts)
-    assert sorted(p.line() for p in before.parts if p.part not in figure.BASIC) == sorted(
-        p.line() for p in after.parts if p.part not in figure.BASIC
-    )
+    assert sorted(
+        p.line() for p in before.parts if p.part not in figure.BASIC
+    ) == sorted(p.line() for p in after.parts if p.part not in figure.BASIC)
     with pytest.raises(ValueError, match="eligible"):
         construct(src + 'brick(20,20,0,1,1,4) fitStock("continuous")', repair=False)
 
@@ -468,7 +505,7 @@ def test_figure_style_uses_subject_evidence_and_combines_options():
     )
     assert (style.pose, style.vest, style.shorts, style.pack) == ("wave", 1, 14, True)
     assert not style.helmet
-    assert not interpret("astronaut without a backpack", []).pack
+    assert interpret("astronaut without a backpack", []) is None
     assert interpret("boxer with blue boxing gloves", []).gloves == 1
 
 
@@ -561,6 +598,8 @@ def test_workshop_sends_compatible_study_on_first_draft(tmp_path, monkeypatch):
         o=SimpleNamespace(
             workshop=True,
             strategy="G",
+            max_tokens=24000,
+            photos=(),
             cap=1,
             revisions=0,
             prompt="Person waving in a blue jacket and yellow pants with backpack",
@@ -572,14 +611,16 @@ def test_workshop_sends_compatible_study_on_first_draft(tmp_path, monkeypatch):
         target=[],
         path=tmp_path,
         input=list,
-        call=lambda phase, items, limit: ("-- design", "ok"),
+        call=lambda phase, items, **kwargs: (
+            'adaptFigure("wave") wear("pack",15,4)',
+            "ok",
+        ),
     )
-    designer.Design.draft(design)
-    blocks = design.ctx[0]["content"]
-    assert blocks[1].path == tmp_path / "reference-draft/verified/angle.png"
-    study = json.loads((tmp_path / "reference-draft/study.json").read_text())
-    assert study["style"]["pack"] and not study["style"]["helmet"]
-    assert study["assembly_verified"]
+    code, status = designer.Design.draft(design)
+    assert status == "ok" and 'wear("pack"' in code
+    study = json.loads((tmp_path / "figure-edits.json").read_text())
+    assert study["attempts"][-1]["verified"]
+    assert study["source"] == "reviewed-waters-edge-seated-figure"
 
 
 @geometry

@@ -46,43 +46,13 @@ Use `.venv/bin/python -m pytest -q tests/test_workshop_portfolio.py tests/test_f
 - The [OMR index](reference/index.json) and [section index](reference/studies.json) identify the source model, author, section and licence for each derived placement record and preview. The excerpts and renders use the attributed [LDraw Official Model Repository](https://library.ldraw.org/omr) models under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Part geometry comes from the host's [official parts library](https://library.ldraw.org/documentation/licenses-and-legal/legal-information).
 - The compressed search indexes are derived from [Rebrickable inventory and set data](https://rebrickable.com/downloads/). They provide searchable set metadata, image links and optional example set IDs. A missing example set leaves the corresponding export field blank. Brickwith determines availability. No catalog photos, private prompts, customer files or benchmark outputs are distributed here.
 
-## Seated figure drafts
+## Selecting the starting drawing
 
-When Premium selects the reviewed Water’s Edge figure and recognizes compatible clothing, pose or equipment, it creates a local CAD study before the first design call. The engine mounts the hip sockets on a four-piece seat and verifies the complete pose. The designer gets the render, measurements and an executable seatedFigure command. It can edit the parameters or draft another construction. Every edited program needs its own assembly check.
+Pip scores registered drawings within the detected family. The score uses keyword and semantic matches, measured proportions and scale, pose, coverage of requested sections, techniques and joint evidence. It shows additional relevant models for comparison. Section excerpts compete for a relevance-weighted context budget. The designer can replace individual sections, invent geometry, or use compatible assemblies through `graft`. Replaying the combined build determines which transfers survive.
 
-From the backend directory with the workshop environment and LDraw library available, run either command to inspect a draft without a provider call.
+The Water’s Edge joint frames apply only to that measured section. Other humanoids use the same section editor as other families. Clothing, gloves, helmet and backpack are reusable optional operations. The two original coupe programs remain available for exact precision and offline replay. Their paired reviewed archives are the editable sources. The legacy replay utilities do not route generation requests.
 
-```sh
-python -m pip_premium_chatgpt.engine.figure_draft --prompt "Person waving in a blue jacket with yellow pants and backpack" /tmp/seated-study
-python -m pip_premium_chatgpt.engine.figure_draft --run /path/to/saved/run /tmp/replayed-study
-```
-
-The first command explicitly uses the seated figure. The second reuses the saved feature selection and photo analysis. Each writes study.json and a verified directory containing the editable Lua program, stepped LDraw model, parts list, offline interactive instructions, previews and assembly reports. The engine replays the exported moves and checks the instruction timeline before including the example. Unsupported poses, disconnected parts, unstable supports or mismatched inventory prevent the study from entering the design call. Digital assembly checks do not test physical clutch strength.
-
-## Editable Premium examples
-
-The Premium workshop can adapt the two local coupe programs, four reviewed birds, two reviewed houses and two reviewed trees. A named subject, matching selected Premium model or reviewed section parent can suggest a build. This path excludes the Standard archive. The first designer receives a complete editable program and preview only after assembly planning, export and independent replay. It may use the program, change it or design a different model.
-
-From the backend directory with the workshop environment and LDraw library, try a local build without provider calls.
-
-```sh
-python -m pip_premium_chatgpt.engine.premium_studies --prompt "Blue Ford Mustang with a white stripe and smooth hood" /tmp/mustang
-python -m pip_premium_chatgpt.engine.premium_studies --prompt "Peacock with a teal fan and round yellow spots" /tmp/peacock
-python -m pip_premium_chatgpt.engine.premium_studies --prompt "Lakehouse with a green roof and twin chimneys" /tmp/lakehouse
-python -m pip_premium_chatgpt.engine.premium_studies --prompt "Short spring maple" /tmp/maple
-```
-
-Use `--help` for the allowed example names. The car and tree outputs use native workshop helpers. The reviewedModel command builds a complete bird or house from a fingerprinted drawing with optional shape and section-color edits. The output includes study.json and a verified folder with the program, step guide, parts, model and assembly checks. The record distinguishes executed helpers and placement edits from associated library lessons. All colors depend on available stock. Physical clutch strength and handling require a real build.
-
-### Composing a different silhouette
-
-Six more study programs combine sections for a walking pigeon, glass and timber houses, a palm, a flowering tree and a snowy conifer. The workshop checks request and photo details within the selected domain. Matching combinations of features can also suggest a program for an unfamiliar name. Compatible humanoid requests such as “police officer” use the editable Water’s Edge figure by default. Explicit poses, supplied photos and movement requirements can change the starting point. The designer can replace any section or write a different program.
-
-```sh
-python -m pip_premium_chatgpt.engine.premium_studies --prompt "One story timber cottage with a chimney" /tmp/cottage
-```
-
-The comparison source names a curated reference for scale and inventory. These programs use parameterized helpers and can introduce new joints or mounting arrangements. The source ID alone does not establish placement reuse. Inspect the executed helpers and the final Lua for the actual construction. The study record measures the proposed build. Each subsequent revision records its own dimensions, nonrectangular stock percentage and quantity-limited part ID overlap in validation.json. The comparison is feedback, with no minimum similarity score. LDraw uses 20 units per stud and 8 per plate.
+Inspect `construction_studies` for alternatives and scores and `section_sources` for consulted references, surviving original geometry and verified transfers. The final report is separate from the draft plan. The model may select another construction if the requested pose or mechanism rules out the source.
 
 ## Construction studies
 
@@ -94,9 +64,9 @@ In this mode plain rectangular plates are a last resort for visible shaping. The
 
 ## Editable Premium examples
 
-1. Follow the [registration guide](../../.agents/skills/brickbuilder-fix-model-or-add-example/references/registration.md) for approval, attribution and physical review. For a new approved whole build, use `python -m scripts.register_workshop_study model.ldr brief.json` from the backend. Keep both `reference/portfolio/reviewed-<slug>.zip` and its matching JSON manifest. Section indices are one-based and tied to the ordered placement hash. Split independently editable surfaces, trim, appendages and mount covers into named sections. The last matching section controls recoloring, replacement and translation where groups overlap.
+1. Follow the [registration guide](../../.agents/skills/brickbuilder-fix-model-or-add-example/references/registration.md) for approval, Brickwith checks, physical replay and reader verification. Supply model, section and technique keywords and part IDs. Run the required related and unrelated selection checks in the staged checkout before publishing.
 2. In a fresh backend environment with LDraw installed, run `python -m pip_premium_chatgpt.engine.study_edits <slug>`. Check the digest, section colors and map against the model. A covered site names a candidate removal. Clearance and strength still require testing. If useful sites are absent, document the limitation. Never mark an unverified model as reviewed to enable edits.
-3. Check retrieval with a related prompt and an unrelated control. Premium workshop strategy G can select a named source, a matching reviewed model or a source supported by multiple retrieved sections. An explicit slug with spaces works as a control. The two existing car programs and the seated figure rig have their own loading paths. A newly registered drawing needs no new Lua template. Photo prompts, existing-model edits, visual records and the Standard archive do not enter this automatic route.
+3. Check retrieval with a related prompt and an unrelated control. Use the skill’s check_selection.py to verify natural prompts reach this source. Explicitly naming an archive does not count as a test. An eligible photo can guide ranking and style. Existing-model edits, visual records and the Standard archive stay outside automatic source selection.
 4. For an authorized generation test, use a different role, species or feature. Give no part IDs or mounting instructions. Compare the selected render with the source and flag missing features. Check `build-notes.json` for `study_edits` and `study_adaptation` (or the equivalent figure fields). Search results only show what was offered. Confirm actual geometry, source digest, color changes and cost. Replay `final` with `engine.audit.verify`, compare the saved Lua to the LDraw export, and open the guide through its last step. A changed color alone fails the geometry check. Do not register the generated variant automatically.
 
 ### Planning a new silhouette

@@ -119,6 +119,20 @@ def tips(model, graph):
 @lru_cache(maxsize=32)
 def extract(source):
     model, _ = study_edits.base(source)
+    # Existing bearing keys hash donor-local coordinates. LDraw export rounds
+    # world coordinates, which can perturb the final decimal after subtraction.
+    # Recover native precision only for a byte-identical ordered drawing.
+    from . import portfolio, premium_studies
+
+    if source in premium_studies.CARS:
+        native = premium_studies.construct(premium_studies.program(source, "")).parts
+        if portfolio.fingerprint(native, ordered=True) == portfolio.fingerprint(
+            model, ordered=True
+        ):
+            model = [
+                replace(p, section=q.section)
+                for p, q in zip(native, model, strict=True)
+            ]
     return extract_model(source, model)
 
 
@@ -128,13 +142,43 @@ def extract_model(source, model):
 
     report["joint_pairs"] = list(pairs_of(model, report, graph).items())
     found = {}
+    # Complete registered sections can travel as a rigid unit when the boundary
+    # exposes a coplanar clutch. Other connection types use branches below.
+    from . import portfolio
+
+    for row in portfolio.catalog().values():
+        if (
+            row.get("parent") != "reviewed-" + source
+            or not portfolio.catalog()[row["parent"]].get("replay_verified")
+            or not 2 <= row.get("count", 0) <= 96
+        ):
+            continue
+        region = [i for i, p in enumerate(model) if p.section == row["section"]]
+        if len(region) != row["count"] or [
+            model[i].line() for i in region
+        ] != portfolio.placements(row):
+            continue
+        boundary = [i for i in region if any(j not in region for j in graph[i])]
+        if not boundary:
+            continue
+        order = boundary + [i for i in region if i not in boundary]
+        module = normalize(
+            source,
+            row["section"],
+            [model[i] for i in order],
+            len(boundary),
+            0,
+            tuple(i + 1 for i in order),
+        )
+        if module:
+            found[module.key] = module
     for ids, roots, leaves in [*branches(model, report, graph), *tips(model, graph)]:
         pieces = [model[i] for i in ids]
         module = normalize(
             source, pieces[0].section, pieces, roots, leaves, tuple(i + 1 for i in ids)
         )
         if module:
-            found[module.key] = module
+            found.setdefault(module.key, module)
     return found
 
 
@@ -527,7 +571,7 @@ def install(draft, requests):
             for angles, other in alternate(module, group):
                 candidate = draft.parts + extra + other
                 if verified(candidate):
-                    from .section_motion import sampled_path, pairs_of
+                    from .section_motion import pairs_of, sampled_path
 
                     report, _, _, graph = physical.analyze(trial, planning=False)
                     start = len(trial) - len(group) + module.roots
@@ -560,12 +604,25 @@ def install(draft, requests):
             if pose:
                 alternates.append(pose)
             report, order = check
+            first = len(draft.parts)
+            # Attribute the physical host, independent of intended target labels.
+            contacts = physical.analyze(trial, planning=False)[3]
+            record["target"] = sorted(
+                {
+                    trial[j].section
+                    for i in range(first, len(trial))
+                    for j in contacts[i]
+                    if j < first
+                }
+            )
             for k in ("study_adaptation", "figure_adaptation"):
                 if k in draft.report:
                     report[k] = draft.report[k]
             draft = replace(draft, parts=trial, report=report, order=order, raw=trial)
             record.update(
                 resolved=module.key,
+                donor=module.source,
+                donor_section=module.section,
                 installed=True,
                 origin=list(map(float, origin)),
                 adapters=[p.part for p in extra],

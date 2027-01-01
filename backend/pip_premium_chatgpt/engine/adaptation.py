@@ -39,9 +39,26 @@ def fit(design, items, source, kind, retry):
                 items,
                 context=history,
                 maximum=min(design.o.max_tokens, 26000 if kind == "study" else 24000),
+                **(
+                    {"model": "sonnet"}
+                    if kind == "study" and getattr(design.o, "model", "") == "opus"
+                    else {}
+                ),
                 effort="low",
                 limit=design.o.cap - min(0.24, design.o.cap / 5),
             )
+        except ValueError as exc:
+            if not str(exc).startswith("No model text"):
+                raise
+            code, status = "", "max_tokens"
+            attempts.append({"phase": phase, "verified": False, "problem": str(exc)})
+            items = [
+                *items,
+                provider.say(
+                    "Write a compact edit now. Use a few measured attachment sites and preserve compatible sections."
+                ),
+            ]
+            continue
         except provider.BudgetError:
             if not attempts:
                 raise

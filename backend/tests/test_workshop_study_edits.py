@@ -30,10 +30,11 @@ def test_only_use_relevant_editable_sources():
         study_edits.candidate(
             design("A nest in a maple", sections=[{"parent": "reviewed-maple-slender"}])
         )
-        == "maple-slender"
+        is None
     )
     assert (
-        study_edits.candidate(design("a cabin beside a pine", "architecture")) is None
+        study_edits.candidate(design("a cabin beside a pine", "architecture"))
+        == "mountain-a-frame"
     )
     assert (
         study_edits.candidate(design("a finch", model={"id": "standard-bird"})) is None
@@ -42,7 +43,7 @@ def test_only_use_relevant_editable_sources():
         study_edits.candidate(
             design("miner", "figure", model={"id": "reviewed-waters-edge"})
         )
-        is None
+        == "waters-edge"
     )
     for attr, value in [
         ("photos", ["photo"]),
@@ -92,7 +93,8 @@ def test_new_registration_can_be_edited_and_replayed(tmp_path, monkeypatch):
         "title": "Gull",
         "shape": "upright",
         "lesson": "Test",
-        "keywords": ["gull"],
+        "keywords": ["gull", "coastal seabird"],
+        "part_keywords": {"3001": ["body"]},
         "placement_sha256": fingerprint(parts),
         "ordered_sha256": fingerprint(parts, ordered=True),
         "sections": [
@@ -101,7 +103,8 @@ def test_new_registration_can_be_edited_and_replayed(tmp_path, monkeypatch):
                 "placements": [4],
                 "lesson": "Crown",
                 "feature": "head",
-                "keywords": ["crest"],
+                "keywords": ["crest", "crown"],
+                "part_keywords": {"3001": ["skull"]},
             }
         ],
     }

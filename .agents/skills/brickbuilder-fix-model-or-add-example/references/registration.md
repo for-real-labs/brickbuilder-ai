@@ -24,7 +24,7 @@ For a direct addition, use the same checks as a repaired build. Review the [sour
 
 ## Prepare the search terms
 
-Complete the [keyword expansion and search checks](add-example.md#expand-and-test-search-terms) before publishing. Keep the original title. Each measured model, section and technique can include up to 32 short phrases in `keywords` and a mapping of verified part IDs to local phrases in `part_keywords`. Keep each phrase within 80 characters and the expanded field within 1200 bytes. For example, a hand section using a 15712 clip might include the following fields.
+Complete the [keyword expansion and search checks](add-example.md#expand-and-test-search-terms) before publishing. Keep the original title. Each measured model, section and technique must include 2–32 distinct short phrases in `keywords` and a mapping of verified part IDs to local phrases in `part_keywords`. Keep each phrase within 80 characters and the expanded field within 1200 bytes. For example, a hand section using a 15712 clip might include the following fields.
 
 ```json
 {
@@ -74,6 +74,16 @@ Group each separable feature by its actual attachment boundary. Include both sid
 For each approved whole build, follow [the editable example checklist](../../../../backend/pip_premium_chatgpt/README.md#editable-premium-examples). Keep the paired reviewed ZIP and JSON together. Give independently editable features separate section IDs and check which studs, covers and stock colors are usable. From `backend/` with the backend environment active and LDraw configured, run `python -m pip_premium_chatgpt.engine.study_edits <slug>` in a fresh process. Check the digest and part count against the approved drawing. Exercise the selection, edit compilation and replay checks in `tests/test_workshop_study_edits.py`. Confirm that a related request reaches this model and an incompatible request does not. Keep visual-only, Standard imports and unapproved candidates out of this path.
 
 When generation testing is authorized, run one different subject or role using the ordinary Premium pipeline. Let Pip invent the change. Do not prebuild the requested accessory. Show the approved example and selected variant views, identify whether the prompt named the example, report the measured additions, removals and recolors, and check saved assembly replay and the guide. Flag failed or merely cosmetic changes. The variant stays private unless separately approved.
+
+## Automatic selection test
+
+After verified registration in the isolated checkout, before publishing, run this with the backend environment from the repository root. Substitute the real slug and two natural requests. Neither request may name the slug. Use an incompatible control, preferably in the same family when another suitable example exists.
+
+```sh
+backend/.venv/bin/python .agents/skills/brickbuilder-fix-model-or-add-example/scripts/check_selection.py waters-edge "Seated sailor" "Convertible car"
+```
+
+The script runs local keyword retrieval, ranking and actual editor selection without paid generation. For ambiguous subjects repeat with surveyed section labels using `--feature`. Never force a model or domain. Inspect the candidate factors and matched terms. If it fails, correct misleading metadata or missing search cues. Keep a better match ahead of the new example and choose a genuinely related test. Stop publication if ordinary retrieval cannot reach the example. Also check the independently indexed techniques, exact section placements and refreshed mounts. For paid tests inspect `construction_studies`, `section_sources`, `assembly_transfers` and final assembly verification. Preserve only verified contributions in claims about actual construction.
 
 ## Check assembly fitting
 

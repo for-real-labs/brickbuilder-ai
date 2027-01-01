@@ -26,6 +26,12 @@ Treat “upload to Pip” and “add example to Pip” as library requests in th
 
 For a verified example, follow [the mounting index checks](references/registration.md#check-assembly-fitting) after registration. Preserve real anchors, bearings and movable groups in the measured sections. Check which options are actually offered and installed. Keep generated assembly proposals private pending separate approval.
 
+## Automatic selection is part of registration
+
+Require meaningful keyword phrases and verified part cues for the whole model, every section and every technique. Include silhouette, proportions, pose, motion, joint types, scale and alternative everyday names where supported. Keep equipment, mount and repair terms local. Never add a prompt-specific program, routing rule or matching exception for a new subject.
+
+In the private staged checkout run the [automatic selection test](references/registration.md#automatic-selection-test) before publishing. Use a related request that does not name the model and an incompatible control. Show the winning model, alternatives, matched words, score breakdown and the editor the engine entered. A successful file import alone does not establish automatic selection. Check physical transfers separately. Only claim a borrowed assembly when the final verified build records the transfer.
+
 ## Choose the starting point
 
 - **Add an example directly.** Read [the source and instruction guide](references/add-example.md) even in a new chat. No earlier edit or generation ID is needed. A supplied build can be reviewed as it stands. If an already approved revision is in context, reuse its checks and approval for that exact revision.

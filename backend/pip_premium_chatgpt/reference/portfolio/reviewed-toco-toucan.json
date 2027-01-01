@@ -24,39 +24,345 @@
             "98138pz0",
             "27925",
             "73825"
-          ]
+          ],
+          "keywords": [
+            "eye cheek brow iris pupil socket",
+            "natural highlight close fit inset hollow",
+            "eyes",
+            "flush",
+            "eye",
+            "iris",
+            "pupil",
+            "brow",
+            "cheeks",
+            "gaze",
+            "flush eye iris pupil brow cheeks gaze"
+          ],
+          "part_keywords": {
+            "73825": [
+              "Bracket 1 x 1 - 2 x 1 Up"
+            ],
+            "27925": [
+              "Tile 2 x 2 Corner Round"
+            ],
+            "98138pz0": [
+              "Tile 1 x 1 Round with Two White Squares Pattern"
+            ]
+          }
         }
-      ]
+      ],
+      "keywords": [
+        "eyes",
+        "flush",
+        "eye",
+        "iris",
+        "pupil",
+        "brow",
+        "cheeks",
+        "gaze",
+        "flush eye iris pupil brow cheeks gaze"
+      ],
+      "part_keywords": {
+        "44728": [
+          "Bracket 1 x 2 - 2 x 2 Down"
+        ],
+        "73825": [
+          "Bracket 1 x 1 - 2 x 1 Up"
+        ],
+        "27925": [
+          "Tile 2 x 2 Corner Round"
+        ]
+      }
     },
     {
       "id": "bill",
       "feature": "hooked beak bill mandible tip",
       "lesson": "Shape the upper and lower mandibles independently. Taper into a contrasting hook on the centerline.",
-      "placements": [422, 423, 438, 440, 442, 453, 456, 458, 459, 460, 464, 465, 466, 467, 468, 469, 474, 475, 476, 477, 478, 479, 480, 481, 482, 486, 487, 488, 495, 497, 498, 499, 500, 597, 598, 599, 603, 604, 609, 610, 611, 612, 615]
+      "placements": [422, 423, 438, 440, 442, 453, 456, 458, 459, 460, 464, 465, 466, 467, 468, 469, 474, 475, 476, 477, 478, 479, 480, 481, 482, 486, 487, 488, 495, 497, 498, 499, 500, 597, 598, 599, 603, 604, 609, 610, 611, 612, 615],
+      "keywords": [
+        "bill",
+        "hooked",
+        "beak",
+        "mandible",
+        "tip",
+        "hooked beak bill mandible tip"
+      ],
+      "part_keywords": {
+        "15573": [
+          "Plate 1 x 2 with Groove with 1 Centre Stud, without Understud"
+        ],
+        "93273": [
+          "Slope Brick Curved 4 x 1 Double"
+        ],
+        "35480": [
+          "Plate 1 x 2 with Round Ends and 2 Open Studs"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-bill",
+          "feature": "hooked beak bill mandible tip",
+          "shape": "bill",
+          "how": "Shape the upper and lower mandibles independently. Taper into a contrasting hook on the centerline.",
+          "benefit": "Maintain the measured attachment and contour of the bill.",
+          "parts": [
+            "15573",
+            "93273",
+            "35480"
+          ],
+          "keywords": [
+            "hooked beak bill mandible tip",
+            "bill",
+            "hooked",
+            "beak",
+            "mandible",
+            "tip"
+          ],
+          "part_keywords": {
+            "15573": [
+              "Plate 1 x 2 with Groove with 1 Centre Stud, without Understud"
+            ],
+            "93273": [
+              "Slope Brick Curved 4 x 1 Double"
+            ],
+            "35480": [
+              "Plate 1 x 2 with Round Ends and 2 Open Studs"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "feet",
       "feature": "perched feet grip toes claws",
       "lesson": "Oppose curved toes across the branch. Check both legs from the front and the contact below from the rear.",
-      "placements": [156, 157, 158, 166, 167, 168, 169, 170, 171, 173, 174, 175, 176, 179, 180, 181, 182, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 225, 226, 227, 228, 229, 231, 232, 233, 234, 235, 238, 239, 242, 243, 249, 259]
+      "placements": [156, 157, 158, 166, 167, 168, 169, 170, 171, 173, 174, 175, 176, 179, 180, 181, 182, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 225, 226, 227, 228, 229, 231, 232, 233, 234, 235, 238, 239, 242, 243, 249, 259],
+      "keywords": [
+        "feet",
+        "perched",
+        "grip",
+        "toes",
+        "claws",
+        "perched feet grip toes claws"
+      ],
+      "part_keywords": {
+        "3062b": [
+          "Brick 1 x 1 Round with Hollow Stud"
+        ],
+        "49668": [
+          "Plate 1 x 1 with Tooth In-line"
+        ],
+        "54200": [
+          "Slope Brick 31 1 x 1 x 0.667"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-feet",
+          "feature": "perched feet grip toes claws",
+          "shape": "feet",
+          "how": "Oppose curved toes across the branch. Check both legs from the front and the contact below from the rear.",
+          "benefit": "Maintain the measured attachment and contour of the feet.",
+          "parts": [
+            "3062b",
+            "49668",
+            "54200"
+          ],
+          "keywords": [
+            "perched feet grip toes claws",
+            "feet",
+            "perched",
+            "grip",
+            "toes",
+            "claws"
+          ],
+          "part_keywords": {
+            "3062b": [
+              "Brick 1 x 1 Round with Hollow Stud"
+            ],
+            "49668": [
+              "Plate 1 x 1 with Tooth In-line"
+            ],
+            "54200": [
+              "Slope Brick 31 1 x 1 x 0.667"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "head",
       "feature": "curved crown rounded forehead skull",
       "lesson": "Carry the curved corners of the brow up over the crown to avoid a flat square top.",
-      "placements": [410, 411, 412, 413, 414, 415, 416, 417, 418, 419, 426, 435, 462, 463, 473, 489, 494, 593, 595, 601, 616, 642, 644, 646, 648, 649, 650, 651, 652, 653, 654, 655, 656, 657, 658, 659, 660, 661, 662, 663, 664, 665, 666]
+      "placements": [410, 411, 412, 413, 414, 415, 416, 417, 418, 419, 426, 435, 462, 463, 473, 489, 494, 593, 595, 601, 616, 642, 644, 646, 648, 649, 650, 651, 652, 653, 654, 655, 656, 657, 658, 659, 660, 661, 662, 663, 664, 665, 666],
+      "keywords": [
+        "head",
+        "curved",
+        "crown",
+        "rounded",
+        "forehead",
+        "skull",
+        "curved crown rounded forehead skull"
+      ],
+      "part_keywords": {
+        "5907": [
+          "Brick 2 x 1 x 1.667 with Curved Top"
+        ],
+        "67810": [
+          "Brick 2 x 2 x 1.333 with Curved Corner Top"
+        ],
+        "3001": [
+          "Brick 2 x 4"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-head",
+          "feature": "curved crown rounded forehead skull",
+          "shape": "head",
+          "how": "Carry the curved corners of the brow up over the crown to avoid a flat square top.",
+          "benefit": "Maintain the measured attachment and contour of the head.",
+          "parts": [
+            "5907",
+            "67810",
+            "3001"
+          ],
+          "keywords": [
+            "curved crown rounded forehead skull",
+            "head",
+            "curved",
+            "crown",
+            "rounded",
+            "forehead",
+            "skull"
+          ],
+          "part_keywords": {
+            "5907": [
+              "Brick 2 x 1 x 1.667 with Curved Top"
+            ],
+            "67810": [
+              "Brick 2 x 2 x 1.333 with Curved Corner Top"
+            ],
+            "3001": [
+              "Brick 2 x 4"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "wing",
       "feature": "folded wing shoulder feather separation",
       "lesson": "Leave a narrow shadow between the wing and torso and bridge only the shoulder. Use long curves for the flight feathers.",
-      "placements": [324, 325, 326, 329, 330, 331, 332, 333, 334, 335, 336, 337, 343, 344, 345, 346, 347, 348, 349, 350, 352, 356, 364, 365, 367, 368, 369, 370, 371, 372, 373, 378, 379, 380, 381, 382, 383, 387, 388, 513, 514, 515, 516, 517, 518, 519, 520, 521, 522, 523, 524, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 537, 538, 539, 540, 541, 542, 543, 545, 546, 559, 560, 561, 562, 563, 564, 565, 566, 567, 568, 569, 570, 571, 572, 573, 574, 575, 576, 577, 578, 579, 580, 581, 582, 583, 584, 585, 586, 587, 588, 589, 590, 591]
+      "placements": [324, 325, 326, 329, 330, 331, 332, 333, 334, 335, 336, 337, 343, 344, 345, 346, 347, 348, 349, 350, 352, 356, 364, 365, 367, 368, 369, 370, 371, 372, 373, 378, 379, 380, 381, 382, 383, 387, 388, 513, 514, 515, 516, 517, 518, 519, 520, 521, 522, 523, 524, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 537, 538, 539, 540, 541, 542, 543, 545, 546, 559, 560, 561, 562, 563, 564, 565, 566, 567, 568, 569, 570, 571, 572, 573, 574, 575, 576, 577, 578, 579, 580, 581, 582, 583, 584, 585, 586, 587, 588, 589, 590, 591],
+      "keywords": [
+        "wing",
+        "folded",
+        "shoulder",
+        "feather",
+        "separation",
+        "folded wing shoulder feather separation"
+      ],
+      "part_keywords": {
+        "50950": [
+          "Slope Brick Curved 3 x 1"
+        ],
+        "61678": [
+          "Slope Brick Curved 4 x 1"
+        ],
+        "93273": [
+          "Slope Brick Curved 4 x 1 Double"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-wing",
+          "feature": "folded wing shoulder feather separation",
+          "shape": "wing",
+          "how": "Leave a narrow shadow between the wing and torso and bridge only the shoulder. Use long curves for the flight feathers.",
+          "benefit": "Maintain the measured attachment and contour of the wing.",
+          "parts": [
+            "50950",
+            "61678",
+            "93273"
+          ],
+          "keywords": [
+            "folded wing shoulder feather separation",
+            "wing",
+            "folded",
+            "shoulder",
+            "feather",
+            "separation"
+          ],
+          "part_keywords": {
+            "50950": [
+              "Slope Brick Curved 3 x 1"
+            ],
+            "61678": [
+              "Slope Brick Curved 4 x 1"
+            ],
+            "93273": [
+              "Slope Brick Curved 4 x 1 Double"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "tail",
       "feature": "centered descending tail taper",
       "lesson": "Keep the root aligned with the body and the feathers symmetrical when seen from the back.",
-      "placements": [137, 138, 244, 251, 252, 268, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 291, 294, 295, 360, 384, 385, 386]
+      "placements": [137, 138, 244, 251, 252, 268, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 291, 294, 295, 360, 384, 385, 386],
+      "keywords": [
+        "tail",
+        "centered",
+        "descending",
+        "taper",
+        "centered descending tail taper"
+      ],
+      "part_keywords": {
+        "44567b": [
+          "Hinge Plate 1 x 2 Locking without Groove with Single Finger On Side Vertical"
+        ],
+        "60471": [
+          "Hinge Plate 1 x 2 Locking 9-Position with Dual Finger on Side"
+        ],
+        "61678": [
+          "Slope Brick Curved 4 x 1"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-tail",
+          "feature": "centered descending tail taper",
+          "shape": "tail",
+          "how": "Keep the root aligned with the body and the feathers symmetrical when seen from the back.",
+          "benefit": "Maintain the measured attachment and contour of the tail.",
+          "parts": [
+            "44567b",
+            "60471",
+            "61678"
+          ],
+          "keywords": [
+            "centered descending tail taper",
+            "tail",
+            "centered",
+            "descending",
+            "taper"
+          ],
+          "part_keywords": {
+            "44567b": [
+              "Hinge Plate 1 x 2 Locking without Groove with Single Finger On Side Vertical"
+            ],
+            "60471": [
+              "Hinge Plate 1 x 2 Locking 9-Position with Dual Finger on Side"
+            ],
+            "61678": [
+              "Slope Brick Curved 4 x 1"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "flowers",
@@ -75,10 +381,72 @@
             "32607",
             "87087",
             "6148"
-          ]
+          ],
+          "keywords": [
+            "blossom flower blooms buds sprays leaves",
+            "small clusters asymmetrical flowering branch",
+            "flowers",
+            "branch",
+            "canopy",
+            "blossoms",
+            "leaves",
+            "branch canopy flowers blossoms leaves"
+          ],
+          "part_keywords": {
+            "24866": [
+              "Plate 1 x 1 with 5 Petals"
+            ],
+            "32607": [
+              "Plate 1 x 1 Round with 3 Leaves"
+            ],
+            "87087": [
+              "Brick 1 x 1 with Stud on 1 Side"
+            ]
+          }
         }
-      ]
+      ],
+      "keywords": [
+        "flowers",
+        "branch",
+        "canopy",
+        "blossoms",
+        "leaves",
+        "branch canopy flowers blossoms leaves"
+      ],
+      "part_keywords": {
+        "24866": [
+          "Plate 1 x 1 with 5 Petals"
+        ],
+        "32607": [
+          "Plate 1 x 1 Round with 3 Leaves"
+        ],
+        "87087": [
+          "Brick 1 x 1 with Stud on 1 Side"
+        ]
+      }
     }
   ],
-  "ordered_sha256": "bc22805cd16a3bbd5ad090565fded9ca64e6b88ce1ba10e8dc451bebaccfbfd2"
+  "ordered_sha256": "bc22805cd16a3bbd5ad090565fded9ca64e6b88ce1ba10e8dc451bebaccfbfd2",
+  "keywords": [
+    "tropical bird",
+    "perched",
+    "large beak",
+    "bough",
+    "fruit eating",
+    "branch",
+    "long bill",
+    "round eyes",
+    "flowers"
+  ],
+  "part_keywords": {
+    "50950": [
+      "Slope Brick Curved 3 x 1"
+    ],
+    "61678": [
+      "Slope Brick Curved 4 x 1"
+    ],
+    "87087": [
+      "Brick 1 x 1 with Stud on 1 Side"
+    ]
+  }
 }

@@ -14,7 +14,6 @@ from . import (
     parts,
     physical,
     portfolio,
-    premium_studies,
     reviewed_build,
     study_tools,
 )
@@ -24,7 +23,7 @@ from .seated_figure import rotation
 
 
 def sources():
-    result = {name: "car" for name in premium_studies.CARS}
+    result = {}
     for key, row in portfolio.catalog().items():
         if (
             key.startswith("reviewed-")
@@ -58,54 +57,39 @@ def candidate(design):
         not plan
         or not design.o.workshop
         or design.o.strategy != "G"
-        or getattr(design.o, "photos", ())
+        or (
+            getattr(design.o, "photos", ()) and not plan.get("studies", {}).get("model")
+        )
     ):
         return None
     text = design.o.prompt.lower()
     if "existing model" in text or "existing construction script" in text:
         return None
     available = sources()
-    # Explicit named sources take precedence over an inferred family.
-    for name in sorted(available, key=len, reverse=True):
-        if re.search(
-            r"\b" + re.escape(name.replace("-", " ")) + r"\b", text.replace("-", " ")
-        ):
-            return name
-    domain = plan.get("domain")
     studies = plan.get("studies", {})
-    parents = Counter(row.get("parent") for row in studies.get("sections", []))
-    for family, patterns in premium_studies.SUBJECTS.items():
-        for name, pattern in patterns.items():
-            # A secondary detail like a pine next to a cabin must not take over.
-            if family != domain and not parents["reviewed-" + name]:
-                continue
-            if name in available and re.search(r"\b(?:" + pattern + r")\b", text):
-                return name
-    # Keep the seated figure rig and purpose-built silhouette alternatives.
-    if domain == "figure" or premium_studies.select(text, domain):
-        return None
-    model = studies.get("model") or {}
-    key = model.get("id", "")
-    if not key and parents:
-        parent, count = parents.most_common(1)[0]
-        if count >= 2 and parent and list(parents.values()).count(count) == 1:
-            key = parent
-    if key.startswith("reviewed-"):
-        name = key.removeprefix("reviewed-")
-        if available.get(name) == domain:
-            return name
-    if domain == "car" and hasattr(design, "path"):
-        manifest = design.path / "body-study/coupe-example.json"
-        if manifest.exists():
-            source = json.loads(manifest.read_text()).get("source")
-            return next(
+    domain = plan.get("domain")
+    key = (studies.get("model") or {}).get("id", "")
+    if not key and "alternatives" not in studies:
+        parents = Counter(row.get("parent") for row in studies.get("sections", []))
+        if parents:
+            parent, n = parents.most_common(1)[0]
+            if n >= 2 and list(parents.values()).count(n) == 1:
+                key = parent or ""
+        if not key:
+            from .source_choice import rank
+
+            rows = rank(domain, text, getattr(design, "target", []), None)
+            key = next(
                 (
-                    key
-                    for key in premium_studies.CARS
-                    if source == f"examples/{key}.lua"
+                    r["id"]
+                    for r in rows
+                    if not r["rejected"] and (r["keywords"] or domain == "figure")
                 ),
-                None,
+                "",
             )
+    name = key.removeprefix("reviewed-")
+    if available.get(name) == domain and name in available:
+        return name
     return None
 
 
@@ -113,13 +97,8 @@ def candidate(design):
 def base(name):
     if name not in sources():
         raise ValueError("Expected verified Premium source")
-    if name in premium_studies.CARS:
-        original = premium_studies.construct(premium_studies.program(name, ""))
-        model = original.parts
-        report = original.report
-    else:
-        model, _ = reviewed_build.drawing(name)
-        report = physical.analyze(model)[0]
+    model, _ = reviewed_build.drawing(name)
+    report = physical.analyze(model)[0]
     if (
         not report["exportable"]
         or report["weak_links"]
@@ -222,6 +201,7 @@ def compile_edits(commands):
     plan = {}
     shifts = {}
     label_new = "Custom assembly"
+    seats = None
     for cmd in commands[1:]:
         match cmd:
             case ["section", str(label)] if label.strip():
@@ -284,6 +264,41 @@ def compile_edits(commands):
                 if not 1 <= i <= len(model):
                     raise ValueError("Invalid cover index")
                 removed.add(i)
+            case [
+                "studyDetail",
+                int(x),
+                int(y),
+                int(z),
+                int(cover),
+                str(n),
+                int(c),
+                int(yaw),
+            ]:
+                if seats is None:
+                    seats = surfaces(original)
+                host, covers = seats.get((y, x % 20, z % 20), {}).get(
+                    (x, z), (None, ())
+                )
+                if host is None or covers != ((cover,) if cover else ()):
+                    raise ValueError("Use a measured stud and its exact single cover")
+                if (
+                    n not in parts.APPROVED
+                    or c not in parts.colors(n)
+                    or c in (16, 24)
+                    or yaw % 90
+                ):
+                    raise ValueError("Choose a stocked part/finish and quarter turn")
+                sockets = parts.profile(n).sockets
+                if len(sockets) != 1 or any(sockets[0][[0, 2]]):
+                    raise ValueError(
+                        "studyDetail needs a single centered underside socket"
+                    )
+                if cover:
+                    removed.add(cover)
+                origin = np.array([x, y, z], float) - sockets[0]
+                added.append(
+                    ldraw.Instance(n, c, origin, rotation(yaw, 1).round(), label_new)
+                )
             case ["studyPart", str(n), int(c), int(x), int(y), int(z), *turns]:
                 if len(turns) > 3 or any(type(t) != int or t % 90 for t in turns):
                     raise ValueError("Expected quarter turns")
@@ -293,9 +308,7 @@ def compile_edits(commands):
                 for angle, axis in zip(turns, (1, 0, 2), strict=False):
                     mat = mat @ rotation(angle, axis).round()
                 added.append(
-                    ldraw.Instance(
-                        n, c, np.array([x, y, z], float), mat, label_new
-                    )
+                    ldraw.Instance(n, c, np.array([x, y, z], float), mat, label_new)
                 )
             case _:
                 raise ValueError(f"Invalid study command {str(cmd)[:130]}")
@@ -326,6 +339,8 @@ def compile_edits(commands):
         "ordered_sha256": digest,
         "original": len(model),
         "section_plan": plan,
+        "retained_by_section": dict(Counter(p.section for p in retained)),
+        "added_by_section": dict(Counter(p.section for p in added)),
         "shifts": shifts,
         "retained": len(retained),
         "removed": sorted(removed),
@@ -349,6 +364,7 @@ Then PLAN BEFORE BUILDING. studyPlan("exact section","action","reason under 90 c
 studyShift("section",dx,dy,dz) translates ALL remaining section pieces together, e.g. separate features to elongate limbs and bridge gaps using stock. World LDU deltas. Shift each once. Remember balance at feet. All added positions absolute.
 studyColor("section name",originalColor,newColor,optionalFallbackColor) recolor all compatible pieces of the original color in the named section. Use "*" for the whole model. Original color is always before edits. You can override a broad recolor in a specific section. For a body respray use an optional fourth argument such as 0 for contrasting black trim where the desired new color is unavailable. Otherwise those pieces retain the original color.
 studyRemove(index) remove ANY ONE original piece by 1-based index. Only clear the space needed. Rebuild any gaps or exposed supports. Prefer high, wide, level surfaces and avoid obstructions.
+studyDetail(x,y,z,cover,"partID",color,yaw) is a compact option. Use exact stud x,y,z from the map below, 0 if open or the one stated cover index. This removes that cover and calculates height for a single socket part. Choose 54200 small wedge, 35464 curved slope, 25269 quarter tile, 98138 round tile, 24866 flower, 3062b cylinder, 4073 stud or 85861 hollow stud if stocked. Each position once, yaw multiple of 90. Keep critical supports.
 studyPart("partID",color,x,y,z,yaw,pitch,roll) installs an individual part. Position is the LDraw origin in the supplied study coordinates. Integer LDU. Optional angles multiples of 90, Ry(yaw)*Rx(pitch)*Rz(roll) right handed. Any ordinary Lua loops allowed. No other helpers, no external data. Use only available additions. Use section("name") before each new group of studyPart calls. Give independent moving sections distinct names matching the target.
 Stud spacing=20, plate=8, brick=24. X across, +Z toward front, Y DOWN (higher = more negative). At yaw zero use EXACT measured xz footprint below. Yaw 90 swaps width/depth. Center rectangular pieces over the supporting studs. Position Y = supporting surface Y minus part's high y value. New top surface = Y + low y. Curved slopes may have origin at the BOTTOM. Tile tops and curved roofs lack studs. 15068 rises toward +Z; 87087 has a side stud pointing -Z at y=10. Make sure nothing overlaps. Start with a straightforward feasible construction and respond to physical checks. Use enough pieces for the correct contour. 320 calls max, up to 400 added pieces. Black 0, blue 1, green 2, red 4, yellow 14, white 15, tan 19, orange 25, brown 70, light grey 71, dark grey 72, dark blue 272.
 Existing sections and color counts for {name} ({len(model)} pieces):
@@ -379,7 +395,7 @@ def draft(design, items, name, retry=False):
         *items,
         provider.image_block(image, 640),
         provider.say(
-            "This last image is the unmodified source. Transform the construction using the study commands, starting with editStudy and studyPlan. Identify what shape needs replacing and which mechanisms fit first. Other examples are reference only. Use the exact source and digest shown in the system. Request: "
+            "This last image is the unmodified source. Transform the construction using the study commands, starting with editStudy and studyPlan. Identify what shape needs replacing and which mechanisms fit first. Work economically: write the executable Lua promptly. For the first draft adapt the existing load-bearing structure, harmonize the entire palette using studyColor and design one distinctive physical change on measured mounts. Prefer a compact set of edits (around 30 calls, more if necessary). Budget reasoning for the distinctive section, avoid rebuilding compatible geometry. Use compatible measured sections from other examples where helpful. Invent new assemblies if fit fails. Use the exact source and digest shown in the system. Request: "
             + design.o.prompt
         ),
     ]

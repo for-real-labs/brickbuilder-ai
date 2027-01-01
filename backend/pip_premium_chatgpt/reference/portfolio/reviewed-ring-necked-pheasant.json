@@ -12,32 +12,329 @@
       "id": "feet",
       "feature": "clawed feet legs toes walking stance",
       "lesson": "Set a hind toe behind the shin and spread the forward claws to support the long tail. Use walkingFeet on level ground.",
-      "placements": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 28, 29]
+      "placements": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 28, 29],
+      "keywords": [
+        "feet",
+        "clawed",
+        "legs",
+        "toes",
+        "walking",
+        "stance",
+        "clawed feet legs toes walking stance"
+      ],
+      "part_keywords": {
+        "3062b": [
+          "Brick 1 x 1 Round with Hollow Stud"
+        ],
+        "35480": [
+          "Plate 1 x 2 with Round Ends and 2 Open Studs"
+        ],
+        "59900": [
+          "Cone 1 x 1 with Stop"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-feet",
+          "feature": "clawed feet legs toes walking stance",
+          "shape": "feet",
+          "how": "Set a hind toe behind the shin and spread the forward claws to support the long tail. Use walkingFeet on level ground.",
+          "benefit": "Maintain the measured attachment and contour of the feet.",
+          "parts": [
+            "3062b",
+            "35480",
+            "59900"
+          ],
+          "keywords": [
+            "clawed feet legs toes walking stance",
+            "feet",
+            "clawed",
+            "legs",
+            "toes",
+            "walking",
+            "stance"
+          ],
+          "part_keywords": {
+            "3062b": [
+              "Brick 1 x 1 Round with Hollow Stud"
+            ],
+            "35480": [
+              "Plate 1 x 2 with Round Ends and 2 Open Studs"
+            ],
+            "59900": [
+              "Cone 1 x 1 with Stop"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "body",
       "feature": "breast underside chest belly keel",
       "lesson": "Round the underside with archedKeel and four ovalBreast corners. Keep both shoulders narrow.",
-      "placements": [30, 31, 32, 33, 34, 36, 38, 39, 42, 44, 45, 46, 59, 60, 61, 62, 63, 64, 65, 66, 73, 74, 75, 82, 83, 84, 85, 86, 87, 89, 98, 99, 100, 101, 102, 103, 104, 105]
+      "placements": [30, 31, 32, 33, 34, 36, 38, 39, 42, 44, 45, 46, 59, 60, 61, 62, 63, 64, 65, 66, 73, 74, 75, 82, 83, 84, 85, 86, 87, 89, 98, 99, 100, 101, 102, 103, 104, 105],
+      "keywords": [
+        "body",
+        "breast",
+        "underside",
+        "chest",
+        "belly",
+        "keel",
+        "breast underside chest belly keel"
+      ],
+      "part_keywords": {
+        "5852": [
+          "Brick 2 x 2 x 0.667 Quarter Circle with Curved Top"
+        ],
+        "32803": [
+          "Slope Brick Curved 2 x 2 Inverted"
+        ],
+        "73825": [
+          "Bracket 1 x 1 - 2 x 1 Up"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-body",
+          "feature": "breast underside chest belly keel",
+          "shape": "body",
+          "how": "Round the underside with archedKeel and four ovalBreast corners. Keep both shoulders narrow.",
+          "benefit": "Maintain the measured attachment and contour of the body.",
+          "parts": [
+            "5852",
+            "32803",
+            "73825"
+          ],
+          "keywords": [
+            "breast underside chest belly keel",
+            "body",
+            "breast",
+            "underside",
+            "chest",
+            "belly",
+            "keel"
+          ],
+          "part_keywords": {
+            "5852": [
+              "Brick 2 x 2 x 0.667 Quarter Circle with Curved Top"
+            ],
+            "32803": [
+              "Slope Brick Curved 2 x 2 Inverted"
+            ],
+            "73825": [
+              "Bracket 1 x 1 - 2 x 1 Up"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "tail",
       "feature": "long barred trailing tail feather",
       "lesson": "Mount the thin feather shaft on paired locking hinges. Use trailingTail at hip height plus nine plates and keep the root centered.",
-      "placements": [21, 22, 23, 24, 25, 26, 27, 35, 37, 43, 76, 77, 78, 79, 80, 81, 88]
+      "placements": [21, 22, 23, 24, 25, 26, 27, 35, 37, 43, 76, 77, 78, 79, 80, 81, 88],
+      "keywords": [
+        "tail",
+        "long",
+        "barred",
+        "trailing",
+        "feather",
+        "long barred trailing tail feather"
+      ],
+      "part_keywords": {
+        "44567b": [
+          "Hinge Plate 1 x 2 Locking without Groove with Single Finger On Side Vertical"
+        ],
+        "60471": [
+          "Hinge Plate 1 x 2 Locking 9-Position with Dual Finger on Side"
+        ],
+        "43712": [
+          "Wedge 6 x 4 Triple Curved"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-tail",
+          "feature": "long barred trailing tail feather",
+          "shape": "tail",
+          "how": "Mount the thin feather shaft on paired locking hinges. Use trailingTail at hip height plus nine plates and keep the root centered.",
+          "benefit": "Maintain the measured attachment and contour of the tail.",
+          "parts": [
+            "44567b",
+            "60471",
+            "43712"
+          ],
+          "keywords": [
+            "long barred trailing tail feather",
+            "tail",
+            "long",
+            "barred",
+            "trailing",
+            "feather"
+          ],
+          "part_keywords": {
+            "44567b": [
+              "Hinge Plate 1 x 2 Locking without Groove with Single Finger On Side Vertical"
+            ],
+            "60471": [
+              "Hinge Plate 1 x 2 Locking 9-Position with Dual Finger on Side"
+            ],
+            "43712": [
+              "Wedge 6 x 4 Triple Curved"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "wings",
       "feature": "folded swept wing shoulder feathers",
       "lesson": "Mirror sweptWing on the shoulder sockets. Stop the underside short of the belly to preserve a readable gap.",
-      "placements": [40, 41, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 67, 68, 69, 70, 71, 72, 90, 91, 92, 93, 94, 95, 96, 97]
+      "placements": [40, 41, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 67, 68, 69, 70, 71, 72, 90, 91, 92, 93, 94, 95, 96, 97],
+      "keywords": [
+        "wings",
+        "folded",
+        "swept",
+        "wing",
+        "shoulder",
+        "feathers",
+        "folded swept wing shoulder feathers"
+      ],
+      "part_keywords": {
+        "76797": [
+          "Brick 3 x 3 x 1 Quarter Circle with Curved Top"
+        ],
+        "87087": [
+          "Brick 1 x 1 with Stud on 1 Side"
+        ],
+        "22385": [
+          "Tile 3 x 2 with Angled End"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-wings",
+          "feature": "folded swept wing shoulder feathers",
+          "shape": "wings",
+          "how": "Mirror sweptWing on the shoulder sockets. Stop the underside short of the belly to preserve a readable gap.",
+          "benefit": "Maintain the measured attachment and contour of the wings.",
+          "parts": [
+            "76797",
+            "87087",
+            "22385"
+          ],
+          "keywords": [
+            "folded swept wing shoulder feathers",
+            "wings",
+            "folded",
+            "swept",
+            "wing",
+            "shoulder",
+            "feathers"
+          ],
+          "part_keywords": {
+            "76797": [
+              "Brick 3 x 3 x 1 Quarter Circle with Curved Top"
+            ],
+            "87087": [
+              "Brick 1 x 1 with Stud on 1 Side"
+            ],
+            "22385": [
+              "Tile 3 x 2 with Angled End"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "head",
       "feature": "round crown natural flush eyes beak throat neck",
       "lesson": "Use roundedHead on the matching neck. Taper the forehead over the pupils and separate the cheek mask from the neck ring.",
-      "placements": [106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125]
+      "placements": [106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125],
+      "keywords": [
+        "head",
+        "round",
+        "crown",
+        "natural",
+        "flush",
+        "eyes",
+        "beak",
+        "throat",
+        "neck",
+        "round crown natural flush eyes beak throat neck"
+      ],
+      "part_keywords": {
+        "7126": [
+          "Brick 1 x 1 with Curved Top"
+        ],
+        "3941": [
+          "Brick 2 x 2 Round without Reinforcement"
+        ],
+        "4070": [
+          "Brick 1 x 1 with Headlight"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-head",
+          "feature": "round crown natural flush eyes beak throat neck",
+          "shape": "head",
+          "how": "Use roundedHead on the matching neck. Taper the forehead over the pupils and separate the cheek mask from the neck ring.",
+          "benefit": "Maintain the measured attachment and contour of the head.",
+          "parts": [
+            "7126",
+            "3941",
+            "4070"
+          ],
+          "keywords": [
+            "round crown natural flush eyes beak throat neck",
+            "head",
+            "round",
+            "crown",
+            "natural",
+            "flush",
+            "eyes",
+            "beak",
+            "throat",
+            "neck"
+          ],
+          "part_keywords": {
+            "7126": [
+              "Brick 1 x 1 with Curved Top"
+            ],
+            "3941": [
+              "Brick 2 x 2 Round without Reinforcement"
+            ],
+            "4070": [
+              "Brick 1 x 1 with Headlight"
+            ]
+          }
+        }
+      ]
     }
   ],
-  "ordered_sha256": "a1e511b4591704f2a389df8984ce9654cb2e9c34311e8c75fa9d2b9b1fc66952"
+  "ordered_sha256": "a1e511b4591704f2a389df8984ce9654cb2e9c34311e8c75fa9d2b9b1fc66952",
+  "keywords": [
+    "game bird",
+    "pheasant",
+    "walking",
+    "short beak",
+    "long tail",
+    "folded wings",
+    "compact body",
+    "standing",
+    "clawed feet",
+    "slender"
+  ],
+  "part_keywords": {
+    "7126": [
+      "Brick 1 x 1 with Curved Top"
+    ],
+    "3062b": [
+      "Brick 1 x 1 Round with Hollow Stud"
+    ],
+    "35480": [
+      "Plate 1 x 2 with Round Ends and 2 Open Studs"
+    ]
+  }
 }

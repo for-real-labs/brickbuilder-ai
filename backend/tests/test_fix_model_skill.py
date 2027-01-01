@@ -79,13 +79,13 @@ def test_review_and_explicit_registration_are_separate(checker, tmp_path):
         "domain": "architecture",
         "author": "Test",
         "license": "MIT",
-        "title": "Wall",
+        "title": "Wall", "keywords": ["wall", "courses"], "part_keywords": {"3001": ["bond"]},
         "shape": "Short",
         "lesson": "Bind courses",
         "placement_sha256": result["placement_sha256"],
         "ordered_sha256": result["ordered_sha256"],
         "sections": [
-            {"id": "base", "feature": "footing", "lesson": "Start level", "placements": [1]}
+            {"id": "base", "feature": "footing", "keywords": ["support", "base"], "part_keywords": {"3001": ["foundation"]}, "lesson": "Start level", "placements": [1]}
         ],
     }
     with pytest.raises(ValueError, match="ordering"):

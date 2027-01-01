@@ -39,8 +39,8 @@ def unit_text(unit, parts):
             )
         if any(parts[i].part == "87083" for i in unit["ids"]):
             return (
-                "Build this wheel separately. Fit the tire on the rim. Hold the spokes outward "
-                "and the half bush inside the bearing brick. Thread the axle from outside "
+                "Fit tire to rim, spokes out. Hold "
+                "the half bush inside the bearing brick. Thread the axle from outside "
                 "through the rim, brick and bush. Check that it spins, then fit the brick."
             )
         return (

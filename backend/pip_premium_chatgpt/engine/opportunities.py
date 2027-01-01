@@ -230,6 +230,35 @@ def guide(design, library):
     write_json(design.path / "bearing-options.json", shortlist(plans, rows))
     # Preserve ordinary semantic retrieval for details outside the role vocabulary.
     seen = {r["key"] for r in choices}
+    studies = (getattr(design, "feature_plan", None) or {}).get("studies", {})
+    matched = {
+        (s["parent"].removeprefix("reviewed-"), s["section"])
+        for s in studies.get("sections", [])
+    }
+    primary = studies.get("model", {}).get("id", "").removeprefix("reviewed-")
+    matches = [
+        r
+        for r in rows
+        if (r["key"].partition(":")[0], r["section"]) in matched
+        and r["key"].partition(":")[0] != primary
+    ]
+    from . import portfolio
+
+    def priority(row):
+        section = row["key"].partition(":")[0] + "-" + row["section"]
+        count = portfolio.catalog().get("reviewed-" + section, {}).get("count")
+        return (len(row["ids"]) != count, -len(row["ids"]))
+
+    for r in sorted(matches, key=priority):
+        if len(seen) >= 7:
+            break
+        if (
+            r["key"] not in seen
+            and (r["key"].partition(":")[0], r["section"]) in matched
+        ):
+            choices.append(r)
+            seen.add(r["key"])
+            matched.discard((r["key"].partition(":")[0], r["section"]))
     for r in assemblies.rank(design.o.prompt, extras):
         if len(choices) >= 6:
             break

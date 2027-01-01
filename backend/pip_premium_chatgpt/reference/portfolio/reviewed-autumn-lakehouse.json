@@ -24,9 +24,51 @@
             "4286",
             "24201",
             "60479"
-          ]
+          ],
+          "keywords": [
+            "eaves fascia low gable scallop pitch roof",
+            "low shallow scalloped edge overhang",
+            "roof",
+            "low",
+            "gable",
+            "eaves",
+            "fascia",
+            "pitch",
+            "low gable roof eaves fascia pitch"
+          ],
+          "part_keywords": {
+            "4286": [
+              "Slope Brick 33 3 x 1"
+            ],
+            "24201": [
+              "Slope Brick Curved 2 x 1 Inverted"
+            ],
+            "60479": [
+              "Plate 1 x 12"
+            ]
+          }
         }
-      ]
+      ],
+      "keywords": [
+        "roof",
+        "low",
+        "gable",
+        "eaves",
+        "fascia",
+        "pitch",
+        "low gable roof eaves fascia pitch"
+      ],
+      "part_keywords": {
+        "4286": [
+          "Slope Brick 33 3 x 1"
+        ],
+        "24201": [
+          "Slope Brick Curved 2 x 1 Inverted"
+        ],
+        "60479": [
+          "Plate 1 x 12"
+        ]
+      }
     },
     {
       "id": "porch",
@@ -44,21 +86,171 @@
             "3003",
             "3795",
             "60479"
-          ]
+          ],
+          "keywords": [
+            "porch deck pier railing floor",
+            "elevated entrance steps raised supports",
+            "porch",
+            "raised",
+            "railing",
+            "deck",
+            "supports",
+            "floor",
+            "raised porch railing deck supports floor"
+          ],
+          "part_keywords": {
+            "3003": [
+              "Brick 2 x 2"
+            ],
+            "60479": [
+              "Plate 1 x 12"
+            ],
+            "3795": [
+              "Plate 2 x 6"
+            ]
+          }
         }
-      ]
+      ],
+      "keywords": [
+        "porch",
+        "raised",
+        "railing",
+        "deck",
+        "supports",
+        "floor",
+        "raised porch railing deck supports floor"
+      ],
+      "part_keywords": {
+        "3003": [
+          "Brick 2 x 2"
+        ],
+        "3005": [
+          "Brick 1 x 1"
+        ],
+        "3022": [
+          "Plate 2 x 2"
+        ]
+      }
     },
     {
       "id": "door",
       "feature": "diamond lattice glazing front door entry",
       "lesson": "Seat the pearl-gold lattice inside the brown door frame with the lattice command. Preserve its full opening between battens.",
-      "placements": [171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 373, 374, 375, 1223]
+      "placements": [171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 373, 374, 375, 1223],
+      "keywords": [
+        "door",
+        "diamond",
+        "lattice",
+        "glazing",
+        "front",
+        "entry",
+        "diamond lattice glazing front door entry"
+      ],
+      "part_keywords": {
+        "87087": [
+          "Brick 1 x 1 with Stud on 1 Side"
+        ],
+        "2412b": [
+          "Tile 1 x 2 Grille with Groove"
+        ],
+        "60607": [
+          "Window 1 x 2 x 3 Pane Latticed with Reinforced Joints"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-door",
+          "feature": "diamond lattice glazing front door entry",
+          "shape": "door",
+          "how": "Seat the pearl-gold lattice inside the brown door frame with the lattice command. Preserve its full opening between battens.",
+          "benefit": "Maintain the measured attachment and contour of the door.",
+          "parts": [
+            "87087",
+            "2412b",
+            "60607"
+          ],
+          "keywords": [
+            "diamond lattice glazing front door entry",
+            "door",
+            "diamond",
+            "lattice",
+            "glazing",
+            "front",
+            "entry"
+          ],
+          "part_keywords": {
+            "87087": [
+              "Brick 1 x 1 with Stud on 1 Side"
+            ],
+            "2412b": [
+              "Tile 1 x 2 Grille with Groove"
+            ],
+            "60607": [
+              "Window 1 x 2 x 3 Pane Latticed with Reinforced Joints"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "windows",
       "feature": "wide window panes glass window frame",
       "lesson": "Repeat glazing modules at a shared sill height and vary the attic panes to fit the gable.",
-      "placements": [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 213, 214, 215, 216, 217, 218, 389, 390, 391, 404, 405, 406, 471, 472, 473, 474, 475, 476, 477, 478, 479, 481, 483, 484, 485, 486, 495, 496, 497, 498, 499, 500, 501, 502, 503, 505, 507, 508, 509, 510]
+      "placements": [200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 213, 214, 215, 216, 217, 218, 389, 390, 391, 404, 405, 406, 471, 472, 473, 474, 475, 476, 477, 478, 479, 481, 483, 484, 485, 486, 495, 496, 497, 498, 499, 500, 501, 502, 503, 505, 507, 508, 509, 510],
+      "keywords": [
+        "windows",
+        "wide",
+        "window",
+        "panes",
+        "glass",
+        "frame",
+        "wide window panes glass window frame"
+      ],
+      "part_keywords": {
+        "87552": [
+          "Panel 1 x 2 x 2 Reinforced"
+        ],
+        "60592": [
+          "Window 1 x 2 x 2 without Sill"
+        ],
+        "3795": [
+          "Plate 2 x 6"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-windows",
+          "feature": "wide window panes glass window frame",
+          "shape": "windows",
+          "how": "Repeat glazing modules at a shared sill height and vary the attic panes to fit the gable.",
+          "benefit": "Maintain the measured attachment and contour of the windows.",
+          "parts": [
+            "87552",
+            "60592",
+            "3795"
+          ],
+          "keywords": [
+            "wide window panes glass window frame",
+            "windows",
+            "wide",
+            "window",
+            "panes",
+            "glass",
+            "frame"
+          ],
+          "part_keywords": {
+            "87552": [
+              "Panel 1 x 2 x 2 Reinforced"
+            ],
+            "60592": [
+              "Window 1 x 2 x 2 without Sill"
+            ],
+            "3795": [
+              "Plate 2 x 6"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "walls",
@@ -76,9 +268,53 @@
             "30136",
             "3010",
             "6112"
-          ]
+          ],
+          "keywords": [
+            "siding cladding timber battens facade boards",
+            "rustic wood texture horizontal vertical",
+            "walls",
+            "cladding",
+            "brown",
+            "timber",
+            "battens",
+            "siding",
+            "boards",
+            "cladding brown timber battens siding boards"
+          ],
+          "part_keywords": {
+            "30136": [
+              "Brick 1 x 2 Log"
+            ],
+            "3010": [
+              "Brick 1 x 4"
+            ],
+            "6112": [
+              "Brick 1 x 12"
+            ]
+          }
         }
-      ]
+      ],
+      "keywords": [
+        "walls",
+        "cladding",
+        "brown",
+        "timber",
+        "battens",
+        "siding",
+        "boards",
+        "cladding brown timber battens siding boards"
+      ],
+      "part_keywords": {
+        "30136": [
+          "Brick 1 x 2 Log"
+        ],
+        "3010": [
+          "Brick 1 x 4"
+        ],
+        "3005": [
+          "Brick 1 x 1"
+        ]
+      }
     },
     {
       "id": "shore",
@@ -96,22 +332,202 @@
             "3020",
             "98138",
             "32607"
-          ]
+          ],
+          "keywords": [
+            "shore shoreline water rocks bank reeds",
+            "irregular rippled lake edge",
+            "shore",
+            "lakeshore",
+            "bank",
+            "rocks",
+            "ripples",
+            "water",
+            "lake",
+            "pond",
+            "lakeshore bank rocks ripples water lake pond"
+          ],
+          "part_keywords": {
+            "98138": [
+              "Tile 1 x 1 Round with Groove"
+            ],
+            "32607": [
+              "Plate 1 x 1 Round with 3 Leaves"
+            ],
+            "3020": [
+              "Plate 2 x 4"
+            ]
+          }
         }
-      ]
+      ],
+      "keywords": [
+        "shore",
+        "lakeshore",
+        "bank",
+        "rocks",
+        "ripples",
+        "water",
+        "lake",
+        "pond",
+        "lakeshore bank rocks ripples water lake pond"
+      ],
+      "part_keywords": {
+        "98138": [
+          "Tile 1 x 1 Round with Groove"
+        ],
+        "32607": [
+          "Plate 1 x 1 Round with 3 Leaves"
+        ],
+        "4073": [
+          "Plate 1 x 1 Round"
+        ]
+      }
     },
     {
       "id": "maple",
       "feature": "maple fall autumn canopy branch leaf foliage",
       "lesson": "Use woodland with offset warm sprays above the visible trunk. Vary the branch heights and keep the door visible.",
-      "placements": [1212, 1214, 1215, 1222, 1224, 1227, 1236, 1240, 1244, 1250, 1290, 1329, 1372, 1413, 1458, 1469, 1498, 1499, 1500, 1501, 1502, 1503, 1504, 1505, 1536, 1547, 1548, 1550, 1551, 1553, 1558, 1559, 1560, 1561, 1562, 1564, 1565, 1566, 1568, 1569, 1570, 1571, 1572, 1573, 1574, 1575, 1577, 1578, 1579, 1580, 1581, 1582, 1583, 1584, 1585, 1586, 1587, 1588, 1589, 1590, 1591, 1592, 1593, 1594, 1600, 1601, 1602, 1603, 1604, 1605, 1606, 1607, 1608, 1611, 1613, 1615, 1616, 1617, 1620, 1621, 1622, 1623, 1624, 1625, 1627, 1628, 1630, 1633, 1635, 1637, 1638, 1639, 1642, 1643, 1644, 1645, 1646, 1648, 1650, 1651, 1652, 1653, 1654, 1656, 1657, 1658, 1659, 1660, 1661, 1662, 1664, 1665, 1666, 1667, 1668, 1669, 1670, 1671, 1672, 1673, 1674, 1675, 1676, 1677, 1678, 1679, 1680, 1681, 1682, 1683, 1684, 1685, 1686, 1687, 1688, 1689, 1690, 1691, 1692, 1693, 1694, 1695, 1696, 1697, 1698, 1699, 1700, 1701, 1702, 1703, 1704, 1705, 1706, 1707, 1708, 1709, 1710, 1711, 1712, 1713]
+      "placements": [1212, 1214, 1215, 1222, 1224, 1227, 1236, 1240, 1244, 1250, 1290, 1329, 1372, 1413, 1458, 1469, 1498, 1499, 1500, 1501, 1502, 1503, 1504, 1505, 1536, 1547, 1548, 1550, 1551, 1553, 1558, 1559, 1560, 1561, 1562, 1564, 1565, 1566, 1568, 1569, 1570, 1571, 1572, 1573, 1574, 1575, 1577, 1578, 1579, 1580, 1581, 1582, 1583, 1584, 1585, 1586, 1587, 1588, 1589, 1590, 1591, 1592, 1593, 1594, 1600, 1601, 1602, 1603, 1604, 1605, 1606, 1607, 1608, 1611, 1613, 1615, 1616, 1617, 1620, 1621, 1622, 1623, 1624, 1625, 1627, 1628, 1630, 1633, 1635, 1637, 1638, 1639, 1642, 1643, 1644, 1645, 1646, 1648, 1650, 1651, 1652, 1653, 1654, 1656, 1657, 1658, 1659, 1660, 1661, 1662, 1664, 1665, 1666, 1667, 1668, 1669, 1670, 1671, 1672, 1673, 1674, 1675, 1676, 1677, 1678, 1679, 1680, 1681, 1682, 1683, 1684, 1685, 1686, 1687, 1688, 1689, 1690, 1691, 1692, 1693, 1694, 1695, 1696, 1697, 1698, 1699, 1700, 1701, 1702, 1703, 1704, 1705, 1706, 1707, 1708, 1709, 1710, 1711, 1712, 1713],
+      "keywords": [
+        "maple",
+        "fall",
+        "autumn",
+        "canopy",
+        "branch",
+        "leaf",
+        "foliage",
+        "maple fall autumn canopy branch leaf foliage"
+      ],
+      "part_keywords": {
+        "32607": [
+          "Plate 1 x 1 Round with 3 Leaves"
+        ],
+        "2423": [
+          "Plant Leaves 4 x 3"
+        ],
+        "3941": [
+          "Brick 2 x 2 Round without Reinforcement"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-maple",
+          "feature": "maple fall autumn canopy branch leaf foliage",
+          "shape": "maple",
+          "how": "Use woodland with offset warm sprays above the visible trunk. Vary the branch heights and keep the door visible.",
+          "benefit": "Maintain the measured attachment and contour of the maple.",
+          "parts": [
+            "32607",
+            "2423",
+            "3941"
+          ],
+          "keywords": [
+            "maple fall autumn canopy branch leaf foliage",
+            "maple",
+            "fall",
+            "autumn",
+            "canopy",
+            "branch",
+            "leaf",
+            "foliage"
+          ],
+          "part_keywords": {
+            "32607": [
+              "Plate 1 x 1 Round with 3 Leaves"
+            ],
+            "2423": [
+              "Plant Leaves 4 x 3"
+            ],
+            "3941": [
+              "Brick 2 x 2 Round without Reinforcement"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "evergreen",
       "feature": "fir pine tree evergreen conifer branches",
       "lesson": "Lower the first branches and taper their reach toward the tip. Leave negative space around the cabin eaves.",
-      "placements": [56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 70, 71, 72, 73, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 245, 246, 247, 248, 272, 273, 726, 727, 728, 729, 730, 731, 732, 733, 734, 735, 736, 737, 738, 739, 740, 741, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777, 778, 779, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791, 792, 793, 794, 795, 796, 797, 798, 799, 800, 801, 802, 803, 804, 805, 806, 807, 808, 809, 810, 811, 812, 813, 814, 815, 816, 817, 818, 819, 820, 821, 822, 1231, 1232, 1595, 1596, 1597, 1598, 1599, 1609, 1610, 1612, 1614, 1618, 1619, 1626, 1629, 1631, 1632, 1634, 1636, 1640, 1641, 1647, 1649, 1655, 1663]
+      "placements": [56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 70, 71, 72, 73, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 245, 246, 247, 248, 272, 273, 726, 727, 728, 729, 730, 731, 732, 733, 734, 735, 736, 737, 738, 739, 740, 741, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774, 775, 776, 777, 778, 779, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791, 792, 793, 794, 795, 796, 797, 798, 799, 800, 801, 802, 803, 804, 805, 806, 807, 808, 809, 810, 811, 812, 813, 814, 815, 816, 817, 818, 819, 820, 821, 822, 1231, 1232, 1595, 1596, 1597, 1598, 1599, 1609, 1610, 1612, 1614, 1618, 1619, 1626, 1629, 1631, 1632, 1634, 1636, 1640, 1641, 1647, 1649, 1655, 1663],
+      "keywords": [
+        "evergreen",
+        "fir",
+        "pine",
+        "tree",
+        "conifer",
+        "branches",
+        "fir pine tree evergreen conifer branches"
+      ],
+      "part_keywords": {
+        "2423": [
+          "Plant Leaves 4 x 3"
+        ],
+        "3941": [
+          "Brick 2 x 2 Round without Reinforcement"
+        ],
+        "4032a": [
+          "Plate 2 x 2 Round with Axlehole"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-evergreen",
+          "feature": "fir pine tree evergreen conifer branches",
+          "shape": "evergreen",
+          "how": "Lower the first branches and taper their reach toward the tip. Leave negative space around the cabin eaves.",
+          "benefit": "Maintain the measured attachment and contour of the evergreen.",
+          "parts": [
+            "2423",
+            "3941",
+            "4032a"
+          ],
+          "keywords": [
+            "fir pine tree evergreen conifer branches",
+            "evergreen",
+            "fir",
+            "pine",
+            "tree",
+            "conifer",
+            "branches"
+          ],
+          "part_keywords": {
+            "2423": [
+              "Plant Leaves 4 x 3"
+            ],
+            "3941": [
+              "Brick 2 x 2 Round without Reinforcement"
+            ],
+            "4032a": [
+              "Plate 2 x 2 Round with Axlehole"
+            ]
+          }
+        }
+      ]
     }
   ],
-  "ordered_sha256": "843e615a816b05f7f7b22f38c66f3e37c3e44a6793d8608b34b6ec6d8dbc870a"
+  "ordered_sha256": "843e615a816b05f7f7b22f38c66f3e37c3e44a6793d8608b34b6ec6d8dbc870a",
+  "keywords": [
+    "lake house",
+    "waterfront",
+    "coastal",
+    "waterside cottage",
+    "raised porch",
+    "low pitched roof",
+    "shoreline",
+    "cabin",
+    "lodge",
+    "veranda",
+    "deck"
+  ],
+  "part_keywords": {
+    "4286": [
+      "Slope Brick 33 3 x 1"
+    ],
+    "2423": [
+      "Plant Leaves 4 x 3"
+    ],
+    "32607": [
+      "Plate 1 x 1 Round with 3 Leaves"
+    ]
+  }
 }

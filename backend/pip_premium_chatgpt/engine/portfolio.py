@@ -28,7 +28,11 @@ def catalog():
     for path in sorted((REF / "portfolio").glob("*.zip")):
         with ZipFile(path) as book:
             for key, row in json.loads(book.read("index.json")).items():
-                if key != row["id"] or key in records or not re.fullmatch("[a-z0-9-]+", key):
+                if (
+                    key != row["id"]
+                    or key in records
+                    or not re.fullmatch("[a-z0-9-]+", key)
+                ):
                     raise ValueError(f"Duplicate or invalid study {key}")
                 if row.get("variant_of"):
                     row["how"] = (
@@ -64,7 +68,11 @@ def documents():
         if row["kind"] in ("model", "section"):
             kind, key = document(row).split(":", 1)
             yield Record(
-                kind, key, row["feature"], row["shape"] + ". " + row["how"], tuple(row["parts"])
+                kind,
+                key,
+                row["feature"],
+                row["shape"] + ". " + row["how"],
+                tuple(row["parts"]),
             )
 
 
@@ -111,7 +119,38 @@ def select(domain, targets, search, issues=None):
     parent = None
     if bodies:
         _, parent, hit = max(bodies)
-        result["model"] = {"id": parent, "title": library[parent]["feature"], "search": hit}
+        result["model"] = {
+            "id": parent,
+            "title": library[parent]["feature"],
+            "search": hit,
+        }
+    from .source_choice import rank
+
+    prompt = getattr(
+        getattr(getattr(search, "design", None), "o", None), "prompt", search.subject
+    )
+    ranked_models = rank(domain, prompt, targets, search)
+    if ranked_models:
+        result["alternatives"] = ranked_models
+        eligible = [r for r in ranked_models if not r["rejected"]]
+        if eligible:
+            first = eligible[0]
+            parent = first["id"]
+            result["model"] = first
+            drivers = sorted(first["factors"].items(), key=lambda pair: -pair[1])
+            result["reason"] = (
+                f"{first['title']} scored {first['score']} across {len(eligible)} compatible examples. "
+                "Strongest factors were "
+                + ", ".join(f"{k} ({v:+.2f})" for k, v in drivers[:4] if v > 0)
+            )
+            result["references"] = [
+                r["id"]
+                for r in eligible[1:]
+                if r["score"] >= max(0.3, first["score"] * 0.25)
+            ][:2]
+        else:
+            result.pop("model", None)
+            parent = None
     choices = []
     for f in targets:
         if f.get("source") in ("inference", "set"):
@@ -163,11 +202,29 @@ def select(domain, targets, search, issues=None):
                 and (not anchors or (heading and not (heading | repair | via) & labels))
             ):
                 continue
-            if "roof" in labels and "steep" in labels and cues & {"low", "shallow", "flat"}:
+            if (
+                "roof" in labels
+                and "steep" in labels
+                and cues & {"low", "shallow", "flat"}
+            ):
                 continue
             # Prefer a related donor for comparable local matches, even when
             # a different build was chosen for its overall proportions.
             family = subject & terms(row["shape"]) if row.get("parent") else set()
+            # A lone accessory word shouldn't import an unrelated whole animal.
+            if (
+                len(heading) > 1
+                and row.get("parent")
+                and not via
+                and not terms(row["section"].replace("-", " ")) & cues
+                and (
+                    len(anchors) == 1
+                    and not hit.get("parts")
+                    and hit.get("similarity", 0) < 0.48
+                    and len(labels) > 10
+                )
+            ):
+                continue
             score = hit["score"] + 0.12 * len(anchors) + 0.25 * len(heading & labels)
             score += min(0.4, 0.25 * len(family)) + min(0.9, 0.7 * len(repair & labels))
             if set(hit.get("parts", ())).intersection(row.get("key_parts", ())):
@@ -196,14 +253,26 @@ def select(domain, targets, search, issues=None):
                         and library[alt].get("variant_of", alt) == origin
                     ):
                         choices.append(
-                            (2, -alt_score, alt, f["id"], dict(evidence, alternative_to=key))
+                            (
+                                2,
+                                -alt_score,
+                                alt,
+                                f["id"],
+                                dict(evidence, alternative_to=key),
+                            )
                         )
                         break
     picked = {}
+    # Budget the excerpt and thumbnail cost, favoring relevant, distinct coverage.
+    budget = min(5400, 2400 + 190 * len(targets))
     for _, _, key, target, hit in sorted(choices):
-        if key not in picked and len(picked) == (4 if len(targets) >= 15 else 3):
-            continue
         row = library[key]
+        if key not in picked:
+            estimate = 240 + min(480, int(row.get("count", 0)) * 8)
+            cost = estimate / min(1.5, max(0.5, hit["combined"]))
+            if cost > budget:
+                continue
+            budget -= cost
         item = picked.setdefault(
             key,
             {
@@ -242,7 +311,9 @@ def example(root, key, label):
         path.write_bytes(book.read(key + ".webp"))
         if row.get("visual_only"):
             return [
-                provider.say(f"{label} · {key} · {row['feature']} by {row['author']}. {row['how']}"),
+                provider.say(
+                    f"{label} · {key} · {row['feature']} by {row['author']}. {row['how']}"
+                ),
                 provider.image_block(path, 360),
             ]
         data = json.loads(book.read(key + ".json"))
@@ -268,7 +339,8 @@ def example(root, key, label):
     if row.get("lua") and len(row["lua"]) <= 64:
         detail = (
             "Matching workshop Lua fixture at the origin, x,z,y. Translate all rows "
-            "together onto supported studs and revalidate in context.\n" + "\n".join(row["lua"])
+            "together onto supported studs and revalidate in context.\n"
+            + "\n".join(row["lua"])
         )
     return [provider.say(text + detail), provider.image_block(path, 360)]
 
@@ -279,6 +351,13 @@ def blocks(design, focus, plan=None):
     result = []
     if "model" in plan and focus is None:
         result.extend(example(design.path, plan["model"]["id"], "Subject study"))
+    if focus is None:
+        for key in plan.get("references", []):
+            result.extend(
+                example(
+                    design.path, key, "Secondary reference. Compare shapes and mounts"
+                )
+            )
     for item in plan.get("sections", []):
         ids = [i for i in item["targets"] if focus is None or i in focus]
         if ids:
@@ -305,7 +384,10 @@ def method_examples(design, shown, plan):
         candidates = [key] if row.get("count") else row.get("studies", [])
         if candidates and not used.intersection(candidates):
             hits = search.combined(targets) if search and len(candidates) > 1 else {}
-            best = max(candidates, key=lambda k: hits.get(document(library[k]), {}).get("score", 0))
+            best = max(
+                candidates,
+                key=lambda k: hits.get(document(library[k]), {}).get("score", 0),
+            )
             result.extend(example(design.path, best, f"Worked example for {targets}"))
             used.add(best)
         if len(result) >= 4:

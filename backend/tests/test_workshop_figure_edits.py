@@ -97,7 +97,7 @@ def test_repair_uses_feedback_and_records_actual_parts(tmp_path, monkeypatch):
         ("Police officer", (), True),
         ("Standing police officer", (), False),
         ("Police officer", ("portrait.jpg",), False),
-        ("Astronaut", (), False),
+        ("Astronaut", (), True),
     ],
 )
 def test_styling_does_not_displace_compatible_anatomy(prompt, photos, expected):

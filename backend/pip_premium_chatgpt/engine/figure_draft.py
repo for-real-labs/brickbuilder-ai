@@ -74,8 +74,8 @@ def interpret(prompt, features):
             text,
         )
 
-    boxing = wants("boxer|boxing gloves|padded fists")
-    space = wants("astronaut|space ?suit|cosmonaut")
+    boxing = wants("boxing gloves|padded fists")
+    space = wants("space ?suit")
     wave = wants("wav(?:e|es|ing)|raised hand")
     vest = color("vest|jacket|shirt")
     shorts = color("shorts|trousers|pants")

@@ -25,6 +25,10 @@ Codex checks the approved model against the editable source list, searches the s
 
 See [joint inspection](references/add-example.md#inspect-the-checked-joints) for the offline image tool and [registration checks](references/registration.md#check-assembly-fitting) for the Premium pipeline. Paid trial generations and production deployment are separate from saving an example.
 
+### Checking new examples
+
+Each editable example needs search metadata for the model, sections, methods and real part IDs. Pip ranks compatible drawings and can consult other models while editing a single verified starting build. Codex runs an [offline selection check](references/registration.md#automatic-selection-test) with a related request and an unrelated control before publishing. The report separates references from retained geometry, invented parts and successfully mounted assemblies. No subject preset is required.
+
 ## Approval and saving
 
 | What you say | What Codex does |

@@ -12,25 +12,239 @@
       "id": "roof",
       "feature": "A-frame steep roof pitched ridge glass gable",
       "lesson": "Use paired gable rails at a common elevation. Run full planes down both sides and tie the ridge flashing over their meeting line.",
-      "placements": [382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 417, 418, 419, 420, 431, 432, 433, 434, 435, 443, 444, 445, 446, 447, 448, 449, 450, 451, 452, 453, 501, 502, 577, 578, 579, 580, 581, 616, 617, 720, 721, 722, 728, 729, 730, 731, 732, 733, 734, 735, 736, 810, 811, 812, 813, 816, 817, 818, 875, 876, 877, 878, 879, 880, 881, 882, 883, 884, 885, 896, 897, 898, 899, 900, 901, 902, 903, 904, 905, 906, 922, 923, 924, 994, 995, 996, 997, 1016, 1017, 1018, 1473, 1474, 1475, 1476, 1477, 1478, 1481, 1484, 1485, 1486, 1487, 1488, 1489, 1490, 1491, 1493, 1494, 1495, 1496, 1497, 1498, 1499, 1500, 1501, 1502, 1503, 1504, 1505, 1506, 1507, 1508, 1509, 1510, 1599, 1600, 1601, 1602, 1603, 1604, 1605, 1606, 1607, 1608, 1611, 1612, 1613, 1614, 1615, 1616, 1617, 1618, 1619, 1620, 1621, 1622, 1623, 1624, 1625, 1626, 1755, 1756, 1757, 1758, 1759, 1760, 1761, 1762, 1763, 1764, 1765, 1766, 1767, 1768, 1769, 1770, 1771, 1772, 1773, 1774, 1775, 1776, 1777, 1778, 1779, 1780, 1781, 1782, 1783, 1784, 1785, 1786, 1787, 1788, 1789, 1790, 1828, 1829, 1830, 1831, 1832, 1833, 1834, 1835, 1836, 1837, 1838, 1839, 1840, 1841, 1842, 1843, 1844, 1845, 1846, 1847, 1848, 1849, 1850, 1851, 1852, 1853, 1854, 1855, 1856, 1857, 1926, 1928, 1929, 1930, 1931, 1932, 1933, 1934, 1935, 1936, 1937, 1938, 1940, 1941, 1942, 1943, 1944, 1945, 1947, 1948, 1949, 1950, 1951, 1952, 1953, 1954, 1955, 1956, 1957, 1958, 1959]
+      "placements": [382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 417, 418, 419, 420, 431, 432, 433, 434, 435, 443, 444, 445, 446, 447, 448, 449, 450, 451, 452, 453, 501, 502, 577, 578, 579, 580, 581, 616, 617, 720, 721, 722, 728, 729, 730, 731, 732, 733, 734, 735, 736, 810, 811, 812, 813, 816, 817, 818, 875, 876, 877, 878, 879, 880, 881, 882, 883, 884, 885, 896, 897, 898, 899, 900, 901, 902, 903, 904, 905, 906, 922, 923, 924, 994, 995, 996, 997, 1016, 1017, 1018, 1473, 1474, 1475, 1476, 1477, 1478, 1481, 1484, 1485, 1486, 1487, 1488, 1489, 1490, 1491, 1493, 1494, 1495, 1496, 1497, 1498, 1499, 1500, 1501, 1502, 1503, 1504, 1505, 1506, 1507, 1508, 1509, 1510, 1599, 1600, 1601, 1602, 1603, 1604, 1605, 1606, 1607, 1608, 1611, 1612, 1613, 1614, 1615, 1616, 1617, 1618, 1619, 1620, 1621, 1622, 1623, 1624, 1625, 1626, 1755, 1756, 1757, 1758, 1759, 1760, 1761, 1762, 1763, 1764, 1765, 1766, 1767, 1768, 1769, 1770, 1771, 1772, 1773, 1774, 1775, 1776, 1777, 1778, 1779, 1780, 1781, 1782, 1783, 1784, 1785, 1786, 1787, 1788, 1789, 1790, 1828, 1829, 1830, 1831, 1832, 1833, 1834, 1835, 1836, 1837, 1838, 1839, 1840, 1841, 1842, 1843, 1844, 1845, 1846, 1847, 1848, 1849, 1850, 1851, 1852, 1853, 1854, 1855, 1856, 1857, 1926, 1928, 1929, 1930, 1931, 1932, 1933, 1934, 1935, 1936, 1937, 1938, 1940, 1941, 1942, 1943, 1944, 1945, 1947, 1948, 1949, 1950, 1951, 1952, 1953, 1954, 1955, 1956, 1957, 1958, 1959],
+      "keywords": [
+        "roof",
+        "A-frame",
+        "steep",
+        "pitched",
+        "ridge",
+        "glass",
+        "gable",
+        "A-frame steep roof pitched ridge glass gable"
+      ],
+      "part_keywords": {
+        "93273": [
+          "Slope Brick Curved 4 x 1 Double"
+        ],
+        "3937": [
+          "Hinge 1 x 2 Base"
+        ],
+        "3938": [
+          "Hinge 1 x 2 Top"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-roof",
+          "feature": "A-frame steep roof pitched ridge glass gable",
+          "shape": "roof",
+          "how": "Use paired gable rails at a common elevation. Run full planes down both sides and tie the ridge flashing over their meeting line.",
+          "benefit": "Maintain the measured attachment and contour of the roof.",
+          "parts": [
+            "93273",
+            "3937",
+            "3938"
+          ],
+          "keywords": [
+            "A-frame steep roof pitched ridge glass gable",
+            "roof",
+            "A-frame",
+            "steep",
+            "pitched",
+            "ridge",
+            "glass",
+            "gable"
+          ],
+          "part_keywords": {
+            "93273": [
+              "Slope Brick Curved 4 x 1 Double"
+            ],
+            "3937": [
+              "Hinge 1 x 2 Base"
+            ],
+            "3938": [
+              "Hinge 1 x 2 Top"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "glass",
       "feature": "glass triangular window glazed front facade",
       "lesson": "Follow the decreasing span with stepped glazing and retain vertical mullions under the front gable.",
-      "placements": [309, 310, 311, 312, 313, 314, 315, 339, 340, 341, 379, 380, 381, 400, 401, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 668, 670, 673, 674, 675, 676, 677, 678, 679, 680, 681, 682, 683, 684, 685, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697, 698, 699, 700, 701, 702, 703, 704, 705, 706, 707, 708, 709, 710, 711, 712, 713, 714, 715, 716, 717, 718, 719, 907, 908, 909, 910, 911, 912, 913, 914, 915, 916, 917, 918, 919, 920, 921, 927, 928, 929, 930, 931, 935, 938, 939, 940, 941, 942, 943, 944, 945, 946, 947, 948, 949, 950, 951, 952, 953, 954, 955, 956, 957, 958, 959, 960, 961, 962, 963, 964, 965, 966, 967, 968, 969, 970, 971, 972, 973, 974, 975, 976, 977, 978, 979, 980, 981, 982, 983, 984, 985, 986, 987, 988, 989, 990, 991, 992, 993, 1472, 1482, 1483, 1662, 1675, 1707, 1726, 1751, 1806, 1827, 1863, 1890, 1895, 1904, 1915]
+      "placements": [309, 310, 311, 312, 313, 314, 315, 339, 340, 341, 379, 380, 381, 400, 401, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 668, 670, 673, 674, 675, 676, 677, 678, 679, 680, 681, 682, 683, 684, 685, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697, 698, 699, 700, 701, 702, 703, 704, 705, 706, 707, 708, 709, 710, 711, 712, 713, 714, 715, 716, 717, 718, 719, 907, 908, 909, 910, 911, 912, 913, 914, 915, 916, 917, 918, 919, 920, 921, 927, 928, 929, 930, 931, 935, 938, 939, 940, 941, 942, 943, 944, 945, 946, 947, 948, 949, 950, 951, 952, 953, 954, 955, 956, 957, 958, 959, 960, 961, 962, 963, 964, 965, 966, 967, 968, 969, 970, 971, 972, 973, 974, 975, 976, 977, 978, 979, 980, 981, 982, 983, 984, 985, 986, 987, 988, 989, 990, 991, 992, 993, 1472, 1482, 1483, 1662, 1675, 1707, 1726, 1751, 1806, 1827, 1863, 1890, 1895, 1904, 1915],
+      "keywords": [
+        "glass",
+        "triangular",
+        "window",
+        "glazed",
+        "front",
+        "facade",
+        "glass triangular window glazed front facade"
+      ],
+      "part_keywords": {
+        "87552": [
+          "Panel 1 x 2 x 2 Reinforced"
+        ],
+        "3005": [
+          "Brick 1 x 1"
+        ],
+        "3023b": [
+          "Plate 1 x 2"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-glass",
+          "feature": "glass triangular window glazed front facade",
+          "shape": "glass",
+          "how": "Follow the decreasing span with stepped glazing and retain vertical mullions under the front gable.",
+          "benefit": "Maintain the measured attachment and contour of the glass.",
+          "parts": [
+            "87552",
+            "3005",
+            "3023b"
+          ],
+          "keywords": [
+            "glass triangular window glazed front facade",
+            "glass",
+            "triangular",
+            "window",
+            "glazed",
+            "front",
+            "facade"
+          ],
+          "part_keywords": {
+            "87552": [
+              "Panel 1 x 2 x 2 Reinforced"
+            ],
+            "3005": [
+              "Brick 1 x 1"
+            ],
+            "3023b": [
+              "Plate 1 x 2"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "dormer",
       "feature": "dormer windows side roof",
       "lesson": "Tie a short side roof into the window bank with enough clearance for the pitched edge.",
-      "placements": [109, 118, 348, 353, 359, 454, 455, 456, 457, 458, 459, 503, 504, 505, 582, 583, 584, 585, 586, 587, 594, 595, 596, 597, 598, 599, 600, 601, 602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 614, 615, 618, 619, 620, 723, 724, 725, 726, 727, 737, 738, 739, 740, 741, 886, 888, 1609, 1610]
+      "placements": [109, 118, 348, 353, 359, 454, 455, 456, 457, 458, 459, 503, 504, 505, 582, 583, 584, 585, 586, 587, 594, 595, 596, 597, 598, 599, 600, 601, 602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 614, 615, 618, 619, 620, 723, 724, 725, 726, 727, 737, 738, 739, 740, 741, 886, 888, 1609, 1610],
+      "keywords": [
+        "dormer",
+        "windows",
+        "side",
+        "roof",
+        "dormer windows side roof"
+      ],
+      "part_keywords": {
+        "87552": [
+          "Panel 1 x 2 x 2 Reinforced"
+        ],
+        "3005": [
+          "Brick 1 x 1"
+        ],
+        "3029": [
+          "Plate 4 x 12"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-dormer",
+          "feature": "dormer windows side roof",
+          "shape": "dormer",
+          "how": "Tie a short side roof into the window bank with enough clearance for the pitched edge.",
+          "benefit": "Maintain the measured attachment and contour of the dormer.",
+          "parts": [
+            "87552",
+            "3005",
+            "3029"
+          ],
+          "keywords": [
+            "dormer windows side roof",
+            "dormer",
+            "windows",
+            "side",
+            "roof"
+          ],
+          "part_keywords": {
+            "87552": [
+              "Panel 1 x 2 x 2 Reinforced"
+            ],
+            "3005": [
+              "Brick 1 x 1"
+            ],
+            "3029": [
+              "Plate 4 x 12"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "entry",
       "feature": "entrance steps stone foundation pergola",
       "lesson": "Set the stair landing against the raised foundation. Carry the entrance load back into the stone pier.",
-      "placements": [96, 97, 187, 189, 229, 230, 231, 274, 275, 294, 300, 301, 303, 304, 305, 306, 307, 319, 320, 334, 336, 337, 346, 347, 354, 355, 356, 357, 358, 366, 367, 369, 398, 399, 437, 438, 439, 440, 441, 442, 460, 461, 462, 463, 464, 465, 466, 467, 468, 469, 470, 471, 472, 473, 474, 475, 476, 477, 478, 479, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494, 495, 496, 497, 498, 499, 500, 506, 507, 508, 509, 510, 511, 512, 513, 520, 521, 522, 531, 532, 533, 588, 589, 590, 591, 592, 593, 1236, 1237, 1238, 1239, 1240, 1241, 1242, 1243, 1244, 1245, 1246, 1247, 1248, 1249, 1250, 1251, 1252, 1253, 1453, 1457, 1468, 1469, 1528]
+      "placements": [96, 97, 187, 189, 229, 230, 231, 274, 275, 294, 300, 301, 303, 304, 305, 306, 307, 319, 320, 334, 336, 337, 346, 347, 354, 355, 356, 357, 358, 366, 367, 369, 398, 399, 437, 438, 439, 440, 441, 442, 460, 461, 462, 463, 464, 465, 466, 467, 468, 469, 470, 471, 472, 473, 474, 475, 476, 477, 478, 479, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494, 495, 496, 497, 498, 499, 500, 506, 507, 508, 509, 510, 511, 512, 513, 520, 521, 522, 531, 532, 533, 588, 589, 590, 591, 592, 593, 1236, 1237, 1238, 1239, 1240, 1241, 1242, 1243, 1244, 1245, 1246, 1247, 1248, 1249, 1250, 1251, 1252, 1253, 1453, 1457, 1468, 1469, 1528],
+      "keywords": [
+        "entry",
+        "entrance",
+        "steps",
+        "stone",
+        "foundation",
+        "pergola",
+        "entrance steps stone foundation pergola"
+      ],
+      "part_keywords": {
+        "4073": [
+          "Plate 1 x 1 Round"
+        ],
+        "87087": [
+          "Brick 1 x 1 with Stud on 1 Side"
+        ],
+        "98138": [
+          "Tile 1 x 1 Round with Groove"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-entry",
+          "feature": "entrance steps stone foundation pergola",
+          "shape": "entry",
+          "how": "Set the stair landing against the raised foundation. Carry the entrance load back into the stone pier.",
+          "benefit": "Maintain the measured attachment and contour of the entry.",
+          "parts": [
+            "4073",
+            "87087",
+            "98138"
+          ],
+          "keywords": [
+            "entrance steps stone foundation pergola",
+            "entry",
+            "entrance",
+            "steps",
+            "stone",
+            "foundation",
+            "pergola"
+          ],
+          "part_keywords": {
+            "4073": [
+              "Plate 1 x 1 Round"
+            ],
+            "87087": [
+              "Brick 1 x 1 with Stud on 1 Side"
+            ],
+            "98138": [
+              "Tile 1 x 1 Round with Groove"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "forest",
@@ -48,10 +262,77 @@
             "2423",
             "2417",
             "3941"
-          ]
+          ],
+          "keywords": [
+            "grove forest fir woodland trees",
+            "varied conifer height sparse irregular canopy",
+            "forest",
+            "grove",
+            "trees",
+            "fir",
+            "pine",
+            "canopy",
+            "woodland",
+            "greenery",
+            "grove trees fir pine forest canopy woodland greenery"
+          ],
+          "part_keywords": {
+            "2423": [
+              "Plant Leaves 4 x 3"
+            ],
+            "3941": [
+              "Brick 2 x 2 Round without Reinforcement"
+            ],
+            "2417": [
+              "Plant Leaves 6 x 5"
+            ]
+          }
         }
-      ]
+      ],
+      "keywords": [
+        "forest",
+        "grove",
+        "trees",
+        "fir",
+        "pine",
+        "canopy",
+        "woodland",
+        "greenery",
+        "grove trees fir pine forest canopy woodland greenery"
+      ],
+      "part_keywords": {
+        "32607": [
+          "Plate 1 x 1 Round with 3 Leaves"
+        ],
+        "2423": [
+          "Plant Leaves 4 x 3"
+        ],
+        "3941": [
+          "Brick 2 x 2 Round without Reinforcement"
+        ]
+      }
     }
   ],
-  "ordered_sha256": "ce84e854780a8e187b3846ab402444d1edbf17682d605cf0ccf223b85a99ecbf"
+  "ordered_sha256": "ce84e854780a8e187b3846ab402444d1edbf17682d605cf0ccf223b85a99ecbf",
+  "keywords": [
+    "chalet",
+    "A-frame",
+    "ski lodge",
+    "triangular cabin",
+    "steep gable",
+    "glass facade",
+    "roof dormer",
+    "woodland retreat"
+  ],
+  "part_keywords": {
+    "32607": [
+      "Plate 1 x 1 Round with 3 Leaves"
+    ],
+    "2423": [
+      "Plant Leaves 4 x 3"
+    ],
+    "87552": [
+      "Panel 1 x 2 x 2 Reinforced"
+    ]
+  }
 }

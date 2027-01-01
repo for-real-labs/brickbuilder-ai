@@ -67,7 +67,16 @@ def subject(text):
     words = tokens(text)
     if "beetle" in words and words & {"volkswagen", "vw", "car"}:
         return "car"
-    if "trunk" in words and words & {"tree", "pine", "maple", "fir", "spruce", "palm", "sakura", "conifer"}:
+    if "trunk" in words and words & {
+        "tree",
+        "pine",
+        "maple",
+        "fir",
+        "spruce",
+        "palm",
+        "sakura",
+        "conifer",
+    }:
         # Keep an explicit animal subject, but a tree trunk alone is not an animal.
         words = words - {"trunk"}
     if re.search(r"\ba[- ]frame\b", text, re.IGNORECASE) and words & {
@@ -104,7 +113,11 @@ def feature_terms(feature):
     detail = keywords(feature["detail"])
     # Some planners give very short headings and put the entire observation
     # under detail. Use a local fallback, never terms from another feature.
-    if not primary - EXCLUDE - {"surface", "feature", "detail", "material", "original", "brief"}:
+    if (
+        not primary
+        - EXCLUDE
+        - {"surface", "feature", "detail", "material", "original", "brief"}
+    ):
         primary |= detail - EXCLUDE
     if primary & {"entry", "entrance", "doorway"}:
         primary.add("door")
@@ -141,9 +154,9 @@ def relevant(row, domain, primary, detail, hit=None):
         # Tag names refer to this exact excerpt. Original named studies carry set-wide tags.
         if row.get("fragment") and {"30046", "60607"} & row["inventory"].keys():
             # Glazing alone is not evidence of a decorative grille.
-            if (primary | detail) & keywords("glass glazed glazing clear transparent") and not (
-                (primary | detail) & LATTICE
-            ):
+            if (primary | detail) & keywords(
+                "glass glazed glazing clear transparent"
+            ) and not ((primary | detail) & LATTICE):
                 return 0
             if (
                 not precise
@@ -151,7 +164,11 @@ def relevant(row, domain, primary, detail, hit=None):
                 and not (detail & LATTICE and primary & OPENINGS)
             ):
                 return 0
-            if "60607" in row["inventory"] and not precise and not ((primary | detail) & LATTICE):
+            if (
+                "60607" in row["inventory"]
+                and not precise
+                and not ((primary | detail) & LATTICE)
+            ):
                 return 0
         if "branch" in tag and not primary & PLANTS and not (precise or related):
             return 0
@@ -170,7 +187,9 @@ def relevant(row, domain, primary, detail, hit=None):
         # A named excerpt with a strong semantic match can be retrieved even
         # when the planner and local inventory use different terminology.
         return (
-            5 * max(1, len(primary & local)) + 2 * len(primary & tag) + min(2, len(detail & local))
+            5 * max(1, len(primary & local))
+            + 2 * len(primary & tag)
+            + min(2, len(detail & local))
         )
     if domain == "architecture" and not (primary & local):
         return 0
@@ -191,10 +210,34 @@ def plan_domain(text, features):
     # Occupations often have no exact catalog keyword or family annotation.
     if not families:
         cues = tokens(" ".join(f.get("section", "") for f in features))
-        anatomy = ("face head neck", "arm arms hands gloves", "legs trousers boots feet", "torso chest coat")
+        anatomy = (
+            "face head neck",
+            "arm arms hands gloves",
+            "legs trousers boots feet",
+            "torso chest coat",
+        )
         if sum(bool(cues & tokens(group)) for group in anatomy) >= 3:
             return "figure"
-    return ""
+    # Use a unique reviewed subject cue for unfamiliar prompt vocabulary.
+    from .hybrid import terms
+    from .materials import ALIASES
+    from .source_choice import SHAPE, pose
+
+    colors = {word for name in ALIASES for word in name.split()}
+    intent = terms(text) - colors - SHAPE
+    matches = {
+        row["domains"][0]
+        for row in portfolio.catalog().values()
+        if row["kind"] == "model"
+        and row.get("replay_verified")
+        and row["id"].startswith("reviewed-")
+        and (
+            intent & terms(row["feature"])
+            or len(intent & terms(row["shape"])) >= 2
+            or pose(intent) & pose(terms(row["shape"]))
+        )
+    }
+    return next(iter(matches)) if len(matches) == 1 else ""
 
 
 def choose_features(text, features, limit=6, *, search=None):
@@ -220,14 +263,14 @@ def choose_features(text, features, limit=6, *, search=None):
                 scores.append((round(score + 8 * hit.get("score", 0), 4), r))
         scores.sort(key=lambda pair: (-pair[0], pair[1]["parts"], pair[1]["id"]))
         matches.append(
-            dict(
-                id=f["id"],
-                section=f["section"],
-                techniques=techniques,
-                candidates=[r["id"] for _, r in scores[:3]],
-                score=scores[0][0] if scores else 0,
-                priority=f["priority"],
-            )
+            {
+                "id": f["id"],
+                "section": f["section"],
+                "techniques": techniques,
+                "candidates": [r["id"] for _, r in scores[:3]],
+                "score": scores[0][0] if scores else 0,
+                "priority": f["priority"],
+            }
         )
     selected = []
 
@@ -235,7 +278,9 @@ def choose_features(text, features, limit=6, *, search=None):
         if key not in selected and len(selected) < limit:
             selected.append(key)
 
-    for match in sorted(matches, key=lambda x: (x["priority"] == "optional", -x["score"])):
+    for match in sorted(
+        matches, key=lambda x: (x["priority"] == "optional", -x["score"])
+    ):
         if match["candidates"]:
             add(match["candidates"][0])
     for match in matches:
@@ -245,7 +290,7 @@ def choose_features(text, features, limit=6, *, search=None):
                     add(key)
     for m in matches:
         m["references"] = [key for key in m["candidates"] if key in selected]
-    return dict(domain=family, features=matches, references=selected)
+    return {"domain": family, "features": matches, "references": selected}
 
 
 def refresh(d, description):
@@ -285,7 +330,11 @@ def restore(d, plan):
     if plan["domain"] == "figure" and d.o.workshop and "jointArm(" not in d.sys:
         d.sys += "\n" + template("figure")
     architecture = plan["domain"] == "architecture"
-    if architecture and "function gable" not in d.sys and "gable(x,z,y,w,d," not in d.sys:
+    if (
+        architecture
+        and "function gable" not in d.sys
+        and "gable(x,z,y,w,d," not in d.sys
+    ):
         d.sys += "\n" + template("architecture")
     if plan["domain"] == "bird":
         if "walkingFeet(" not in d.sys and "grip(" not in d.sys:
@@ -297,7 +346,9 @@ def restore(d, plan):
     if (architecture or trees) and "understory(x,z,y," not in d.sys:
         d.sys += "\n" + template("woodland")
     # The catalog titles used for web photo discovery need not be design hints.
-    d.sets = [r for r in d.sets if any(r["number"].split("-")[0] == a["set"] for a in d.refs)]
+    d.sets = [
+        r for r in d.sets if any(r["number"].split("-")[0] == a["set"] for a in d.refs)
+    ]
 
 
 def blocks(d, focus=None, *, studies=None):
@@ -350,11 +401,16 @@ def blocks(d, focus=None, *, studies=None):
             list(range(len(parts)))
             if a.get("inventory")
             else sorted(
-                range(len(parts)), key=lambda j: (parts[j].split()[-1][:-4] not in priority, j)
+                range(len(parts)),
+                key=lambda j: (parts[j].split()[-1][:-4] not in priority, j),
             )[:14]
         )
         sites = [site for site in a["studs_index_xyz_normal"] if site[0] in order][:6]
-        adaptation = "Brickwith adaptation. Some original details may be omitted. " if a.get("stocked_excerpt") else ""
+        adaptation = (
+            "Brickwith adaptation. Some original details may be omitted. "
+            if a.get("stocked_excerpt")
+            else ""
+        )
         result += [
             api.say(
                 f"{r['id']} for {ids} · {r['title']} / {r['section']} by {r['author']}. {r['study_note']} "

@@ -26,8 +26,31 @@ def compile_edits(commands):
     rig.pose(model, first[1])
     count = len(model)
     removed = set()
+    equipped = set()
     for cmd in edits:
         match cmd:
+            case ["wear", str(item), int(primary), int(trim)]:
+                if (
+                    item in equipped
+                    or primary not in parts.palette()
+                    or trim not in parts.palette()
+                ):
+                    raise ValueError("Use each equipment type once with valid colors")
+                equipped.add(item)
+                start = len(model)
+                if item == "gloves":
+                    removed.update(rig.gloves(model, primary))
+                elif item == "helmet":
+                    removed.update(rig.helmet(model, primary, trim))
+                elif item == "pack":
+                    rig.backpack(model, primary, trim)
+                else:
+                    raise ValueError("Unknown equipment")
+                if any(
+                    p.color in (16, 24) or p.color not in parts.colors(p.part)
+                    for p in model[start:]
+                ):
+                    raise ValueError("Equipment finish unavailable")
             case ["tintRange", int(a), int(b), int()] | ["omitRange", int(a), int(b)]:
                 if not 0 <= a <= b < count:
                     raise ValueError("Invalid reference range")
@@ -71,6 +94,7 @@ def compile_edits(commands):
     report["figure_adaptation"] = {
         "source": rig.SOURCE,
         "pose": first[1],
+        "equipment": sorted(equipped),
         "retained": count - len(removed),
         "removed": sorted(removed),
         "additions": [{"id": p.part, "color": p.color} for p in model[count:]],
@@ -121,17 +145,24 @@ def compatible(design):
         or design.o.strategy != "G"
     ):
         return False
-    from . import figure_draft, premium_studies
+    from . import study_edits
 
-    if premium_studies.select(design.o.prompt, "figure") or figure_draft.interpret(
-        design.o.prompt, []
-    ):
+    name = study_edits.candidate(design)
+    # A local rig is usable only on the selected drawing with its exact joint frames.
+    row = portfolio.catalog().get(rig.SOURCE, {})
+    if not name or row.get("parent") != "reviewed-" + name:
         return False
-    return not design.o.photos and not re.search(
+    if re.search(
         r"\b(standing|stand|running|walking|striding|upright|lying|full.length|kneeling|jumping)\b",
         design.o.prompt,
         re.IGNORECASE,
-    )
+    ):
+        return False
+    try:
+        donor()
+    except (OSError, ValueError, KeyError):
+        return False
+    return True
 
 
 def instructions():
@@ -139,6 +170,7 @@ def instructions():
         """You are a LEGO designer customizing a measured articulated figure. Output only a short Lua program. The user's short occupation or character prompt controls design. The generic construction reference has no presets for the new equipment. Invent the characteristic shapes using small parts. Keep the face, limbs, compact scale and joints. Use the supplied seated pose unless user explicitly requires otherwise. Inferred details and poses in studies are optional, ignore incompatible background, tools, other subjects. Keep this single model original and recognizable. Give it strong color blocking, accents on limbs and torso, and build a distinctive accessory from scratch, using curves or slopes and real connections. No placeholders or mere recolors.
 This program exclusively uses the following commands. Do not use ordinary workshop helpers or other commands.
 adaptFigure("rest") once first (or "wave" or "guard"). The donor includes its seat.
+wear("pack",primaryColor,trimColor) for a backpack, "gloves" for padded fists or "helmet" for a full enclosed visor helmet, only if appropriate. These optional measured attachments each fit once. Alternatively build original equipment with fitLocal.
 tintRange(first,last,color) inclusive original part indices, skips unavailable colors. Individual indices allowed by repeating index. Leave facial features visible.
 omitRange(first,last) remove original decoration you replace, up to 36 pieces. Keep load-bearing connections.
 fitLocal(hostIndex,"partID",color,x,y,z,yaw,pitch,roll) adds ONE actual part. Use any original donor index as a coordinate frame, even if removed. All coordinates absolute within that local frame, not relative to previous addition. Last three optional angles in degrees, matrix Ry(yaw)*Rx(pitch)*Rz(roll), right handed. No other syntax except ordinary Lua. Each part must attach to real exposed studs without overlapping anything. Keep equipment compact. Spend most of your design effort on one signature feature. Use only offered stock IDs, directions and available colors. Do not use studs on smooth tops.
@@ -155,7 +187,7 @@ def draft(design, items, retry=False):
     from . import adaptation, provider
 
     system = instructions()
-    commands = "the four figure commands"
+    commands = "the figure commands"
     if message := getattr(design, "assembly_guidance", ""):
         system += "\nAdditional authorized figure command. " + message
         commands += " and graft"

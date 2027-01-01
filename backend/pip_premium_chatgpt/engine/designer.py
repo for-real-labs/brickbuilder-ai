@@ -263,7 +263,7 @@ class Design:
             from .modules import modular
 
             return modular(self)
-        from . import body_study, figure_draft, premium_studies
+        from . import body_study
 
         targets.prepare(self)
         body_study.prepare(self)
@@ -279,18 +279,16 @@ class Design:
         from .bearing_plan import reserve
 
         name = study_edits.select(self)
-        figure = not name and figure_edits.compatible(self)
+        figure = bool(name and figure_edits.compatible(self))
         reservation = reserve(self, name, figure)
         if not reservation:
-            if name:
+            if name and not figure:
                 return study_edits.draft(self, items, name, retry=retry)
             if figure:
                 return figure_edits.draft(self, items, retry=retry)
         message = getattr(self, "assembly_guidance", "")
         if message and message not in getattr(self, "sys", ""):
             self.sys = getattr(self, "sys", "") + "\n" + message
-        # Only show the seated alternative when no more specific build fits.
-        items += premium_studies.evidence(self) or figure_draft.evidence(self)
         if getattr(self.o, "invent", False) and self.o.workshop and self.o.strategy == "G":
             from . import invention
 

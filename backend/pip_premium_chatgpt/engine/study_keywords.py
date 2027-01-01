@@ -50,3 +50,25 @@ def expanded(domain, entry, label, inventory, *, title=""):
     if extra and len(result.encode()) > 1200:
         raise ValueError("Keep expanded search cues under 1200 bytes")
     return result
+
+
+def require_metadata(brief):
+    """Apply to editable input, never infer a missing method or part association."""
+
+    def check(row):
+        keywords = list(_phrases(row.get("keywords")))
+        if len({k.casefold() for k in keywords}) < 2:
+            raise ValueError(f"{row['id']} needs distinct search phrases")
+        parts = row.get("part_keywords")
+        if (
+            not isinstance(parts, dict)
+            or not parts
+            or not all(list(_phrases(v)) for v in parts.values())
+        ):
+            raise ValueError(f"{row['id']} needs part keywords")
+
+    check(brief)
+    for section in brief["sections"]:
+        check(section)
+        for technique in section.get("techniques", []):
+            check(technique)

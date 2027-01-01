@@ -24,28 +24,258 @@
             "24866",
             "27925",
             "18674"
-          ]
+          ],
+          "keywords": [
+            "feather eyespot plumage flower pattern",
+            "contrasting rim color layered fan",
+            "fan",
+            "flowers",
+            "colorful",
+            "eyespots",
+            "tail",
+            "plumes",
+            "feathers",
+            "radial",
+            "spread",
+            "fan flowers colorful eyespots tail plumes feathers radial spread"
+          ],
+          "part_keywords": {
+            "24866": [
+              "Plate 1 x 1 with 5 Petals"
+            ],
+            "27925": [
+              "Tile 2 x 2 Corner Round"
+            ],
+            "18674": [
+              "Plate 2 x 2 Round with 1 Centre Stud"
+            ]
+          }
         }
-      ]
+      ],
+      "keywords": [
+        "fan",
+        "flowers",
+        "colorful",
+        "eyespots",
+        "tail",
+        "plumes",
+        "feathers",
+        "radial",
+        "spread",
+        "fan flowers colorful eyespots tail plumes feathers radial spread"
+      ],
+      "part_keywords": {
+        "24866": [
+          "Plate 1 x 1 with 5 Petals"
+        ],
+        "32607": [
+          "Plate 1 x 1 Round with 3 Leaves"
+        ],
+        "27925": [
+          "Tile 2 x 2 Corner Round"
+        ]
+      }
     },
     {
       "id": "breast",
       "feature": "slender breast body keel wing shoulder",
       "lesson": "Seat the mirrored mantle wings on the sides of keelFrame and close the chest with two shaped bib pieces.",
-      "placements": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116]
+      "placements": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116],
+      "keywords": [
+        "breast",
+        "slender",
+        "body",
+        "keel",
+        "wing",
+        "shoulder",
+        "slender breast body keel wing shoulder"
+      ],
+      "part_keywords": {
+        "61678": [
+          "Slope Brick Curved 4 x 1"
+        ],
+        "24309": [
+          "Slope Brick Curved 3 x 2"
+        ],
+        "30357": [
+          "Plate 3 x 3 with 2 x 2 Corner Round"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-breast",
+          "feature": "slender breast body keel wing shoulder",
+          "shape": "breast",
+          "how": "Seat the mirrored mantle wings on the sides of keelFrame and close the chest with two shaped bib pieces.",
+          "benefit": "Maintain the measured attachment and contour of the breast.",
+          "parts": [
+            "61678",
+            "24309",
+            "30357"
+          ],
+          "keywords": [
+            "slender breast body keel wing shoulder",
+            "breast",
+            "slender",
+            "body",
+            "keel",
+            "wing",
+            "shoulder"
+          ],
+          "part_keywords": {
+            "61678": [
+              "Slope Brick Curved 4 x 1"
+            ],
+            "24309": [
+              "Slope Brick Curved 3 x 2"
+            ],
+            "30357": [
+              "Plate 3 x 3 with 2 x 2 Corner Round"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "crest",
       "feature": "eyes pointed beak crested head",
       "lesson": "Use crestedHead on the neck seat. Narrow the cheeks at the beak, anchor the crown feather and check the rear nape.",
-      "placements": [117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140]
+      "placements": [117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140],
+      "keywords": [
+        "crest",
+        "eyes",
+        "pointed",
+        "beak",
+        "crested",
+        "head",
+        "eyes pointed beak crested head"
+      ],
+      "part_keywords": {
+        "15573": [
+          "Plate 1 x 2 with Groove with 1 Centre Stud, without Understud"
+        ],
+        "54200": [
+          "Slope Brick 31 1 x 1 x 0.667"
+        ],
+        "73825": [
+          "Bracket 1 x 1 - 2 x 1 Up"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-crest",
+          "feature": "eyes pointed beak crested head",
+          "shape": "crest",
+          "how": "Use crestedHead on the neck seat. Narrow the cheeks at the beak, anchor the crown feather and check the rear nape.",
+          "benefit": "Maintain the measured attachment and contour of the crest.",
+          "parts": [
+            "15573",
+            "54200",
+            "73825"
+          ],
+          "keywords": [
+            "eyes pointed beak crested head",
+            "crest",
+            "eyes",
+            "pointed",
+            "beak",
+            "crested",
+            "head"
+          ],
+          "part_keywords": {
+            "15573": [
+              "Plate 1 x 2 with Groove with 1 Centre Stud, without Understud"
+            ],
+            "54200": [
+              "Slope Brick 31 1 x 1 x 0.667"
+            ],
+            "73825": [
+              "Bracket 1 x 1 - 2 x 1 Up"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "feet",
       "feature": "legs feet talons toe pad",
       "lesson": "Pair the talons under the display frame with a toe behind each leg to balance the fan.",
-      "placements": [46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67]
+      "placements": [46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67],
+      "keywords": [
+        "feet",
+        "legs",
+        "talons",
+        "toe",
+        "pad",
+        "legs feet talons toe pad"
+      ],
+      "part_keywords": {
+        "24866": [
+          "Plate 1 x 1 with 5 Petals"
+        ],
+        "3062b": [
+          "Brick 1 x 1 Round with Hollow Stud"
+        ],
+        "59900": [
+          "Cone 1 x 1 with Stop"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "fit-feet",
+          "feature": "legs feet talons toe pad",
+          "shape": "feet",
+          "how": "Pair the talons under the display frame with a toe behind each leg to balance the fan.",
+          "benefit": "Maintain the measured attachment and contour of the feet.",
+          "parts": [
+            "24866",
+            "3062b",
+            "59900"
+          ],
+          "keywords": [
+            "legs feet talons toe pad",
+            "feet",
+            "legs",
+            "talons",
+            "toe",
+            "pad"
+          ],
+          "part_keywords": {
+            "24866": [
+              "Plate 1 x 1 with 5 Petals"
+            ],
+            "3062b": [
+              "Brick 1 x 1 Round with Hollow Stud"
+            ],
+            "59900": [
+              "Cone 1 x 1 with Stop"
+            ]
+          }
+        }
+      ]
     }
   ],
-  "ordered_sha256": "e97169a744ee9b6e3e98cde1e14371e90ccec1aa8cbeff288b81a8e8177aba4a"
+  "ordered_sha256": "e97169a744ee9b6e3e98cde1e14371e90ccec1aa8cbeff288b81a8e8177aba4a",
+  "keywords": [
+    "peafowl",
+    "bird",
+    "spread feathers",
+    "upright",
+    "crest",
+    "radial tail",
+    "wide fan",
+    "display plumage",
+    "ground standing"
+  ],
+  "part_keywords": {
+    "24866": [
+      "Plate 1 x 1 with 5 Petals"
+    ],
+    "32607": [
+      "Plate 1 x 1 Round with 3 Leaves"
+    ],
+    "27925": [
+      "Tile 2 x 2 Corner Round"
+    ]
+  }
 }

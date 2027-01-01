@@ -26,7 +26,7 @@ def plan(studies, domain):
                     r"\b(figure|person|humanoid)\b", r.get("section", "").replace("-", " ")
                 )
             ),
-            None,
+            scale,
         )
     result = {}
     if scale and scale.get("dimensions_ldu") and scale.get("count"):

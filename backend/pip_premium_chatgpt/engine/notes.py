@@ -216,6 +216,8 @@ def describe(root):
     selected = attempt.get("selected")
     rows = {k: read(root / k / "validation.json") for k in attempt.get("variants", {})}
     final = rows.get(selected, {})
+    from .source_choice import contributions
+
     body = read(
         root / final.get("body_study", {}).get("basis", "body-study") / "decision.json"
     )
@@ -244,6 +246,8 @@ def describe(root):
         "sections": sections,
         "catalog_by_target": studies,
         "construction_studies": plan.get("studies", {}),
+        "construction_comparison": rows.get(selected, {}).get("variation"),
+        "section_sources": contributions(plan.get("studies", {}), final),
         "construction_plan": read(root / "construction-plan.json"),
         "bearing_plan": read(root / "bearing-plan.json"),
         "reserved_bearings": [
