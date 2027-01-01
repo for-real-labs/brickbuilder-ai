@@ -6,11 +6,10 @@ PLAN = """
 Include "outlines" in the JSON. Trace the MAIN SUBJECT ALONE, excluding background, plinth,
 terrain and scenic accessories. Include attached projections, roof overhangs, wheels, legs,
 external supports etc. Continue behind small occluders. Trace one best image, at most two if
-they give different useful views. Use the actual perspective of each image. Prefer user photos.
-Only with no photo, use a selected real subject whose features suit this brief. Never trace
-a LEGO example. Without an adequate image, give a conceptual orthographic profile consistent
+they give different useful views. Use the actual perspective of each image. Use only uploaded photos.
+Without an adequate image, give a conceptual orthographic profile consistent
 with the brief, marked inference, or [] if ambiguous. Each outline is an object with
-"source":"photo" or "subject" or "inference", "image":1-based image number (0 if inferred),
+"source":"photo" or "inference", "image":1-based image number (0 if inferred),
 "yaw":degrees (0 straight front, +90 side with nose/front pointing RIGHT on screen, -90 with
 front pointing LEFT, 180 rear), "elevation":degrees (0 level, positive looking down),
 "confidence":"high" or "medium" or "low", "points":[[x,y],...].

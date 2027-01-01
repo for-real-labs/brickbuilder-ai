@@ -255,8 +255,7 @@ def assess(
         rows.append(
             say(
                 "Prefer preserved articulation, depth and fitted details. Penalize flat "
-                "substitutes that lose them. An automatically found reference pose is "
-                "optional unless the user requested it. Require a visible user-facing "
+                "substitutes that lose them. Require a visible user-facing "
                 "gain before recommending replacement of sophisticated construction."
             )
         )
@@ -620,8 +619,8 @@ PRESERVE_CONSTRUCTION = (
     "For pose differences try a listed studyRotate if available, then local edits. "
     "Replace sophisticated construction only for a demonstrable improvement to a "
     "user requirement. Identify the gain and how the replacement keeps the function "
-    "in a brief Lua comment. An automatic reference alone cannot justify flattening "
-    "a sculpted assembly into panels. Keep it intact if no better pose fits."
+    "in a brief Lua comment. Never flatten "
+    "a sculpted assembly into panels without a clear gain. Keep it intact if no better pose fits."
 )
 
 

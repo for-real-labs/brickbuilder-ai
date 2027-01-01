@@ -1,17 +1,13 @@
 # Visual review in the generation workshop
 
-The service runs the combined workshop strategy G. A supplied photo bypasses web image search. Working files exist only in the temporary directory for this job.
-
-## Reference lookup for text-only requests
-
-Sonnet extracts a public subject name, article title and matching set number when appropriate. The service can look up Wikipedia, Wikimedia Commons and catalog references. It limits download sizes, allows specific HTTPS image hosts and rejects redirects. The planner can keep one subject image and one set image or reject any of them.
+The service runs the combined workshop strategy G. Only user uploads supply external images. Text-only jobs use the brief and local construction library. Working files live in the temporary job directory.
 
 ## Inspecting a run
 
 The following files live in the private job directory until the adapter finishes archiving the review.
 
-1. `request.json` holds the brief and configuration. The workshop stores the original photo bytes in `inputs/`. If no photo is supplied, `reference-search.json` records the candidates and sources.
-2. `target.json` holds the original instructions, selected references and numbered checks. The engine sends them into the first draft and each subsequent revision. Optional inferences remain separate from visible evidence. A failed planning call leaves the original brief as a fallback and records why.
+1. `request.json` holds the brief and configuration. The workshop stores the original photo bytes in `inputs/`.
+2. `target.json` holds the original instructions, user photo records and numbered checks. The engine sends them into the first draft and each subsequent revision. Optional inferences remain separate from visible evidence. A failed planning call leaves the original brief as a fallback and records why.
 3. `v1/validation.json` and the four rendered views describe the actual constructed parts after local repair. Each new version undergoes the same checks.
 4. `critique-1.json` records the independent per-feature review. Later revisions use the same target IDs. An unavailable diagnosis leaves the verified build intact.
 5. `vision-1-input.json` contains the actual revision instructions and identifies the inputs. `system.txt` records the construction rules. In compact mode the previous program and current renders accompany the original request and images. The engine keeps a distinct record of each revision.
@@ -49,7 +45,7 @@ An edit needs an observable gain on a requested feature and must avoid regressio
 
 ## Checking the silhouette
 
-Before drafting, the planning call may trace up to two views of the main subject. The planner estimates a polygon, camera angle and confidence from the original photo or selected subject image. These are approximate screen-space outlines. A set reference cannot provide a target silhouette. An inferred outline can help plan a text-only build but contributes no numeric weight. An invalid trace leaves the feature checklist available.
+Before drafting, the planning call may trace up to two views of the main subject. The planner estimates a polygon, camera angle and confidence from the uploaded photo. These are approximate screen-space outlines. A set reference cannot provide a target silhouette. An inferred outline can help plan a text-only build but contributes no numeric weight. An invalid trace leaves the feature checklist available.
 
 Use `section("scene: shore")` for the setting and `section("deck")` for the building itself. All attached parts of the subject count, including wheels, feet, piers and overhangs. Only scenery and internal repair fasteners are omitted from the outline. All parts remain in the assembly checks and normal views.
 

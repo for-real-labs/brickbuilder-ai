@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2027-01-01 | Pip Premium | [Remove automatic web image search](2027-01-01-pip-premium-no-web-images.md) |
 | 2027-01-01 | Pip Premium | [Edit the selected assembly through revision](2027-01-01-pip-premium-selected-assembly.md) |
 | 2027-01-01 | Pip Premium | [Reuse the reviewed animal assemblies](2027-01-01-pip-premium-animal-assemblies.md) |
 | 2027-01-01 | Pip Premium | [Keep example search available after a truncated plan](2027-01-01-pip-premium-planning-recovery.md) |

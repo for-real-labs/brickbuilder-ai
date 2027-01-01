@@ -460,7 +460,10 @@ export default function PipLab() {
               </p>
             </>
           )}
-          {stage === "search" && (
+          {stage === "search" && premium && (
+            <p>Premium searches the reviewed construction library for examples, sections and techniques.</p>
+          )}
+          {stage === "search" && !premium && (
             <>
               <label>
                 <input
@@ -468,18 +471,16 @@ export default function PipLab() {
                   checked={c.examples}
                   onChange={(e) => change({ examples: e.target.checked })}
                 />{" "}
-                {premium ? "Search for reference images" : "Use example builds"}
+                Use example builds
               </label>
-              {!premium && (
-                <label>
-                  Search query override
-                  <textarea
-                    placeholder="Leave blank to use the brief"
-                    value={c.search}
-                    onChange={(e) => change({ search: e.target.value })}
-                  />
-                </label>
-              )}
+              <label>
+                Search query override
+                <textarea
+                  placeholder="Leave blank to use the brief"
+                  value={c.search}
+                  onChange={(e) => change({ search: e.target.value })}
+                />
+              </label>
             </>
           )}
           {(stage === "design" || stage === "review") && (

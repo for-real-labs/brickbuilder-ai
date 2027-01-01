@@ -564,3 +564,57 @@ def test_truncated_plan_keeps_search_available(tmp_path, monkeypatch, cut):
         assert design.feature_plan["domain"] == "fauna"
         assert [f["section"] for f in design.target] == [r["section"] for r in rows]
         assert design.outlines == []
+
+
+@pytest.mark.parametrize("upload", [False, True])
+def test_workshop_uses_only_user_images(tmp_path, monkeypatch, upload):
+    from PIL import Image
+
+    from pip_premium_chatgpt.engine import designer, targets
+
+    photo = tmp_path / "original.png"
+    Image.new("RGB", (32, 32), "blue").save(photo)
+    phases = []
+
+    def respond(run, phase, system, messages, **kwargs):
+        phases.append(phase)
+        assert "photo|subject" not in system
+        blocks = messages[0]["content"]
+        assert [b["type"] for b in blocks] == (
+            ["text", "image"] if upload else ["text"]
+        )
+        return json.dumps(
+            {
+                "subject": "shed",
+                "selected": [1],
+                "features": [
+                    {
+                        "section": "roof",
+                        "detail": "blue",
+                        "source": "photo" if upload else "subject",
+                    }
+                ],
+            }
+        ), "ok"
+
+    monkeypatch.setattr(provider, "spend", lambda run: 0)
+    monkeypatch.setattr(provider, "complete", respond)
+    monkeypatch.setattr(features, "refresh", lambda *args: None)
+    # Even a historical configuration with the old flag enabled cannot fetch images.
+    d = designer.Design(
+        Options(
+            "shed",
+            "a shed",
+            workshop=True,
+            reference_search=True,
+            photos=(str(photo),) if upload else (),
+        )
+    )
+    d.path = tmp_path
+    targets.prepare(d)
+    assert phases == ["target"]
+    assert d.target[0]["source"] == ("photo" if upload else "inference")
+    assert not d.examples and not targets.examples(d)
+    assert not (tmp_path / "reference-search.json").exists()
+    if upload:
+        assert (tmp_path / "inputs/original-1.png").read_bytes() == photo.read_bytes()

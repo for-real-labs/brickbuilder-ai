@@ -76,7 +76,7 @@ class Options:
     nature: bool = False
     selection_model: str = "opus"
     critique_model: str = "opus"
-    reference_search: bool = True
+    reference_search: bool = False  # Legacy request files only. No web lookup.
     retrieval: str = "auto"
     invent: bool = True
 

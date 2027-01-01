@@ -17,7 +17,7 @@ FAMILIES = {
 PLAN = """
 Also return "surfaces", up to 8 critical material or profile choices, each
 {"section":"short name","family":"pitch|curve|return|glass|wall|round|plant|trim","color":number,
-"color_source":"request|photo|subject|inference","color_request":"exact color words from user or empty",
+"color_source":"request|photo|inference","color_request":"exact color words from user or empty",
 "alternatives":[up to two visually acceptable nearby LDraw color codes]}.
 Distinguish a requested subject from a requested color. Only mark request for a color
 the user actually named. Leave alternatives empty for explicitly specified colors.
