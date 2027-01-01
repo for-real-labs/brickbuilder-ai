@@ -45,6 +45,13 @@ def design(tmp_path, subject, heading, detail):
     return d
 
 
+def test_retired_wing_recipe_and_its_sections_are_absent():
+    assert "recipe-swept-wings" not in techniques.choices()
+    assert not any(key.startswith("worked-paired-wing-beam") for key in portfolio.catalog())
+    with ZipFile(REF / "portfolio/standard.zip") as book:
+        assert not any(name.startswith("worked-paired-wing-beam") for name in book.namelist())
+
+
 def test_standard_registries_are_complete_and_independently_retrievable():
     catalog = portfolio.catalog()
     assert {(v["helper"], v["style"]) for v in catalog.values() if v["kind"] == "style"} == {

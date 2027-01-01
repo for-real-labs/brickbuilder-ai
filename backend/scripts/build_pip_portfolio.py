@@ -306,11 +306,6 @@ RECIPES = {
         "Locate deck and tower pins first. Mirror a sagging cable run across the roadway, spacing vertical suspenders from the actual deck anchors. Check one complete bay first.",
         "Twin catenaries and aligned hangers distinguish a suspension span from diagonal stays.",
     ),
-    "swept wings": (
-        "fauna",
-        "Tie both shoulders into a transverse beam. Place the wing hinges on matched axes and overlap the tapered membrane panels on ribs. Leave clearance at the root.",
-        "A wide dragon or bat wing reads as a thin continuous surface with a supported sweep.",
-    ),
     "waterline bow": (
         "marine",
         "Narrow the keel with paired inverted slopes, step out to a rounded waterline and bridge the seams with long deck plates. Match the corner radii across adjacent courses.",
@@ -365,7 +360,6 @@ for side in (-1,1):
         "pontoons": "float_gear(0,0,0)",
         "high wing": "high_wing(0,41,9,braces=False,roundels=True)",
     },
-    "swept wings": {"paired wing beam": "place('3020',2,8,0,0)\nskywings(10,1,0)"},
     "hinged plane": {"panel": "place('3020',2,0,0,0)\nf=hinged_plane(0,1,0)\nf('3710',2,1.5,1,2)"},
     "open cockpit": {"roadster": "open_roadster(0,0,0)"},
     "waterline bow": {
