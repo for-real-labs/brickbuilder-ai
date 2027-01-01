@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2027-01-01 | Pip Premium | [Preserve compatible assemblies](2027-01-01-pip-premium-assembly-preservation.md) |
 | 2027-01-01 | Pip Premium | [Recover verified builds during editing](2027-01-01-pip-premium-checkpoints.md) |
 | 2027-01-01 | Pip Premium | [Experiment with a persistent building agent](2027-01-01-pip-premium-persistent-agent.md) |
 | 2027-01-01 | Pip Premium | [Review rendered construction directly](2027-01-01-pip-premium-rendered-review.md) |

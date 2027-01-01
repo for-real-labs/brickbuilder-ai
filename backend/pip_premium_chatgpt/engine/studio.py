@@ -43,19 +43,13 @@ literal block by giving old text, a line containing only >>>, then replacement t
 @finish_model optional verified version such as v1
 
 The selected assembly is already loaded when provided. Keep its working joints.
-Before coding, compare the donor side view with the requested subject.
-Record in @notes which assemblies already suit it, which are oversized or
-misplaced, and which connections to keep. A good face alone cannot carry a
-conversion. Fit the whole profile to the subject on the FIRST complete build.
-Preserve useful articulation and core construction. Where the donor has an
-exaggerated extension or chain, retain its proximal bearing if suitable,
-remove the excess segments together with dependent trim, and build a shaped,
-appropriately sized end on that mount. Keep useful secondary assemblies.
-Judge the result in the side view as well as the most flattering angle.
+Record in @notes which assemblies suit the request and which joints to keep.
+Keep compatible chains intact, including their length and working connections.
+Judge the result from several angles. Change an assembly only for a specific
+need such as an explicit request, a fit problem or a missing function.
 Record the identity features you need in @notes. Build a complete, recognizable
 candidate FIRST, including its focal features, distinctive proportions, finished
-tips and a deliberate color scheme. Remove conflicting details across the whole
-source. Preserve depth and expressive shaping. Avoid leaving temporary stubs.
+tips and a deliberate color scheme. Preserve depth and expressive shaping. Avoid leaving temporary stubs.
 In your first turn aim for @notes, @edit_script, @run_script and @view_image rear side.
 For an editable study, mark a section adapt if ANY original detail might be
 removed, even if the structural core stays. Preserve means zero removals.
@@ -64,7 +58,7 @@ small attached trims when cutting supports. On failure, repair the listed
 sites only. Do not start a second redesign until this edit passes.
 Use small local edits for fit failures. Keep complete candidates as checkpoints.
 A passing fit only confirms mechanics. Inspect the actual renders from more than
-one direction. Check for donor-only features, repeated or missing appendages,
+one direction. Check for missing requested features, accidental duplicates,
 unintended exposed hardware, stray colors, and awkward joins between new and
 inherited shapes. If you see a specific weakness, refine it on the best checkpoint.
 Avoid replacing a good assembly for a minor detail. Preserve the gains between
@@ -225,7 +219,7 @@ class Workspace:
         return (
             text + f" Retained/original per section: {retained}. "
             f"Added {len(meta.get('added', []))} placements. Check requested features "
-            "and proportions of nearly intact sections. Correct obvious donor traits before polishing."
+            "and working connections. Retention counts are descriptive, not edit targets."
         )
 
     def status(self):

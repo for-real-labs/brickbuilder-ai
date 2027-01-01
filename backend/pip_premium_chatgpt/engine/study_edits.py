@@ -386,6 +386,14 @@ def compile_edits(commands):
     return Draft(built, report, order, [], report, built)
 
 
+ASSEMBLY_GUIDANCE = (
+    "Favor preserving sophisticated assemblies whenever they plausibly suit the requested subject. "
+    "Allow stylized proportions. Prioritize recoloring, changing surface details and adjusting "
+    "articulation before rebuilding an assembly. Similarity to the source is fine. "
+    "Respect explicit user requirements and reference photos."
+)
+
+
 def instructions(name, prompt=""):
     model, digest = base(name)
     graph, poses = interfaces(name, digest)
@@ -402,10 +410,10 @@ def instructions(name, prompt=""):
         )
     options = "\n".join(study_tools.compact_roots(model, graph))
     guidance = study_map.describe(model, graph)
-    return f"""You are a LEGO designer. Output ONLY runnable compact Lua. The user's target determines the silhouette. Keep engineered features that serve the request. Try a joint pose before rebuilding. Do not just add decorations to a recolored donor. Study the source image and measured interfaces. For a change of species or type replace identifying outlines, adjust proportions and negative space. For a role change keep matching contours. Before choosing geometry search in order: complete stock mechanisms, unconventional recognizable pieces, articulated or sideways mounts, curves and wedges. Plain plates bricks tiles last for necessary internal ties and exact mount lands. No brick imitation of a stocked mechanism. Check silhouette from the side as well as front.
+    return f"""You are a LEGO designer. Output ONLY runnable compact Lua. {ASSEMBLY_GUIDANCE} Study the source image and measured interfaces. Before choosing geometry search in order: complete stock mechanisms, unconventional recognizable pieces, articulated or sideways mounts, curves and wedges. Plain plates bricks tiles last for necessary internal ties and exact mount lands. No brick imitation of a stocked mechanism. Check recognition from the side as well as front.
 editStudy("{name}","{digest}") first loads the assembly.
-Start from the loaded model. Think through the actual edits like an experienced builder. Compare the request to the source by function. Preserve intact structural assemblies, especially the torso, hip or shoulder bearings and complete limb chains when applicable. Prefer a small number of surgical edits to rebuilding. Identify incompatible features and ornaments, remove them with their redundant connectors, replace end details on their original mounts, adapt length at existing joints, and recolor ALL visible source colors to a coherent target palette. Where a distinctive feature must be rebuilt, use the supplied local mounting plane, then design its complete shape with exact coordinates. Prioritize a convincing silhouette and expression from every view. Keep the source's level of engineering. Never reduce an assembly to a token anchor. Use brief Lua comments for your decisions.
-Then PLAN BEFORE BUILDING. studyPlan("exact section","action","reason under 90 chars") once per relevant original section. preserve = keep, adapt = reuse with changes, redesign = selectively cut/reposition, replace = DELETES THE ENTIRE named section immediately. First identify one connected donor anchor to preserve or adapt. Never replace every section. Keep connected subassemblies that already work. For other sections preserve by default. No percentage quota. Keep sound load paths and joint pairs. Be decisive where donor and target differ. Examine spans and connections before replacing. Reconnect every edge or remove the orphan. Add new pieces yourself if needed.
+Start from the loaded model. Think through the actual edits like an experienced builder. Compare the request to the source by function. Preserve intact structural assemblies, especially the torso, hip or shoulder bearings and complete limb chains when applicable. Prefer a small number of surgical edits to rebuilding. Identify incompatible features and ornaments, remove them with their redundant connectors, replace end details on their original mounts, and use a coherent palette. Where a distinctive feature must be rebuilt, use the supplied local mounting plane, then design its complete shape with exact coordinates. Prioritize recognition and expression from every view. Keep the source's level of engineering. Never reduce an assembly to a token anchor. Use brief Lua comments for your decisions.
+Then PLAN BEFORE BUILDING. studyPlan("exact section","action","reason under 90 chars") once per relevant original section. preserve = keep, adapt = reuse with changes, redesign = selectively cut/reposition, replace = DELETES THE ENTIRE named section immediately. First identify one connected donor anchor to preserve or adapt. Never replace every section. Keep connected subassemblies that already work. For other sections preserve by default. No percentage quota. Keep sound load paths and joint pairs. Examine spans and connections before replacing. Reconnect every edge or remove the orphan. Add new pieces yourself if needed.
 {turns}studyShift("section",dx,dy,dz) translates ALL remaining section pieces together, e.g. separate features to elongate limbs and bridge gaps using stock. World LDU deltas. Shift each once. Remember balance at feet. studyPart positions are absolute.
 studyColor("section name",originalColor,newColor,optionalFallbackColor) recolor all compatible pieces of the original color in the named section. Use "*" for the whole model. Original color is always before edits. You can override a broad recolor in a specific section. For a body respray use an optional fourth argument such as 0 for contrasting black trim where the desired new color is unavailable. Otherwise those pieces retain the original color.
 studyPrune(parent,child) removes the smaller branch beginning at child, keeping parent. Only use the listed cuts. Keep section interfaces unless detaching the entire branch. Never remove through structural supports.
@@ -419,9 +427,9 @@ Measured source breakdown. Each section lists design ID and title followed by it
 {guidance}
 Original interface map (sampled for large models): index, part, origin x,y,z, B=0 F=180 L=90 R=-90 yaw, external neighbor indices. Preserve the join location or substitute an equivalent fitted support.
 {study_tools.interfaces(model, graph)}
-Verified short interfaces if donor projections are too long:
+Optional mounting interfaces for requested size changes:
 {options}
-If adapting to a different subject, rebuild its most distinctive mismatched section from its attachment points. Never let long internal beams force the old profile. Judge requested proportions relative to adjacent features. Focus first on one unmistakable change. Avoid spending the draft budget on decoration.
+Use the smallest effective edits that make the requested subject recognizable.
 SPECIALTY COMMANDS (use these before individual pieces):
 studyWheel(x,y,z,"R",48,71) real upright spare or display wheel: includes black bearing stand, shaft, rim, tire, retainer. Anchor is midpoint of TWO top studs at (x,y,z±10) running along Z. Leaves bottom tire clearance above flat deck. R tire to +X or L to -X. Size 48 (15413 tire 56145 rim) center x+37 y-86 diameter124, size 56 (41897 tire 56908 rim) x+47 y-86 diameter140 or compact size 0 (18977 tire 18976 rim) x+26 y-38 diameter60. Mirror X for L. Leave space for assembly. Rim color 71. Use when appropriate.
 studyJoint("clip",0,x,y,z,45) installs 48336 handle and 60470a clips at handle origin, pitch 30/40/45/50/55/60. Mount the handle on a +Z edge at y=stud plane minus 8, two studs x±10, keep +Z clear for tilt. "hinge" installs 3937 + 3938, pitch 15/30/45/60 at base origin.

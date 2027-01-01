@@ -154,16 +154,16 @@ def score_list(values, photos):
 
 
 def source_comparison(folder):
+    from .study_edits import ASSEMBLY_GUIDANCE
+
     source = Path(folder).parent / "study-source.png"
     if not source.is_file():
         return []
     return [
         say(
-            "Original donor for comparison only. Which identifying features still look "
-            "like the donor instead of the request? Penalize unchanged distinguishing "
-            "shapes, decorative recolors and simulated mechanisms. Identify entire "
-            "sections to rebuild. Keep requested similarities and working attachments. "
-            "Prefer complete specialized mechanisms and preserve the section plan."
+            "Original assembly for comparison. " + ASSEMBLY_GUIDANCE
+            + " Judge recognition, construction and function. Give compatible retained "
+            "shapes full credit. Recommend replacement only for a specific visible gain."
         ),
         image_block(source, 480),
     ]

@@ -179,3 +179,19 @@ def test_repeated_compile_failure_restores_last_good_script(tmp_path, monkeypatc
     assert w.invoke("read_script", "v3") == "retry()"
     assert w.candidates() == ["v1"]
     assert w.recoveries == [{"turn": 3, "failed": "v3", "restored": "v1"}]
+
+
+def test_study_retention_is_descriptive(tmp_path):
+    w = studio.Workspace(SimpleNamespace(path=tmp_path))
+    w.current = "v1"
+    w.records["v1"] = {
+        "valid": True,
+        "exportable": True,
+        "study_adaptation": {
+            "section_plan": {"boom": {"retained": 15, "removed": 0}},
+        },
+    }
+    assert "15/15" in w.progress()
+    assert "not edit targets" in w.progress()
+    assert "Keep compatible chains intact" in studio.TOOLS
+    assert "remove the excess segments" not in studio.TOOLS
