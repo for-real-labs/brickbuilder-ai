@@ -207,3 +207,21 @@ def test_center_bore_accepts_opposed_pins_without_moving_outer_sockets():
     assert joints[0, 2]["pull"] == [0, 0, 1]
     assert contact.contact(front, back) != 2
     assert not articulated.compound([host, replace(back, xyz=back.xyz + [1, 0, 0])])
+
+
+def test_compound_turntable_requires_one_aligned_pair():
+    from pip_premium_chatgpt.engine.seated_figure import rotation
+
+    frame = rotation(25, 0)
+    base = ldraw.Instance("3680", 0, np.zeros(3), frame)
+    top = ldraw.Instance("3679", 71, base.xyz, frame @ rotation(19, 1))
+    assert dict(articulated.turntables([top, base]))[1, 0]["kind"] == "turntable"
+    for invalid in (
+        [base],
+        [top],
+        [base, top, top],
+        [base, replace(top, xyz=np.ones(3))],
+        [base, replace(top, matrix=frame @ rotation(1, 0))],
+    ):
+        with pytest.raises(ValueError, match="turntable"):
+            dict(articulated.turntables(invalid))

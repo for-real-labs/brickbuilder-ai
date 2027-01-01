@@ -8,6 +8,10 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2027-01-01 | Pip Premium | [Decisions alongside version pictures](2027-01-01-pip-premium-illustrated-history.md) |
+| 2027-01-01 | Pip Premium | [Try an alternative after a verified build](2027-01-01-pip-premium-fit-trials.md) |
+| 2027-01-01 | Pip Premium | [Try a swivel from another example](2027-01-01-pip-premium-section-swivels.md) |
+| 2027-01-01 | Pip Premium | [Fit measured sections to existing supports](2027-01-01-pip-premium-section-fitting.md) |
 | 2027-01-01 | Pip Premium | [Preserve compatible assemblies](2027-01-01-pip-premium-assembly-preservation.md) |
 | 2027-01-01 | Pip Premium | [Recover verified builds during editing](2027-01-01-pip-premium-checkpoints.md) |
 | 2027-01-01 | Pip Premium | [Experiment with a persistent building agent](2027-01-01-pip-premium-persistent-agent.md) |

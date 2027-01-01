@@ -243,7 +243,10 @@ def refresh(d, description):
     primary = description if subject(description) else text
     retrieval.begin(d, plan_domain(primary, d.target))
     plan = choose_features(primary, d.target)
-    studies = portfolio.select(plan["domain"], d.target, getattr(d, "retrieval", None))
+    studies = portfolio.select(
+        plan["domain"], d.target, getattr(d, "retrieval", None),
+        inferred=getattr(d.o, "persistent", False) and plan["domain"] != "car",
+    )
     if plan["domain"] == "bird":
         from .designer import standing_bird
 

@@ -1,0 +1,164 @@
+{
+  "id": "hound-details",
+  "mode": "reviewed",
+  "sections_only": true,
+  "title": "Hound head, paws and tail",
+  "author": "BrickBuilder Pip Premium, adapted from Philippe Hurbain [Philo], OMR preparation by technicbasics",
+  "license": "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ | https://library.ldraw.org/omr/sets/5814 | Modified 31161 Medieval Dragon with canine head, toes and upright tail.",
+  "domain": "fauna",
+  "shape": "Brown and tan dog with long ears, paws and a white tail tip",
+  "lesson": "Keep compatible joints and change local attachments.",
+  "sections": [
+    {
+      "id": "head",
+      "feature": "dog head with drooping ears and an open mouth",
+      "keywords": [
+        "puppy face",
+        "hound head",
+        "canine snout",
+        "beagle muzzle",
+        "floppy ears",
+        "retriever nose",
+        "black nose",
+        "pink tongue",
+        "puppy ears"
+      ],
+      "lesson": "Keep the 14704 socket and 3022 neck plate. Bridge them with a lengthwise 3795 and 3021 under a 3020. Build the white muzzle and tongue forward. Mount mirrored drop ears outside the cheeks. Check neck travel and clearance to the shoulders.",
+      "placements": [197, 198, 200, 201, 202, 203, 204, 205, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408],
+      "part_keywords": {
+        "14704": [
+          "head socket"
+        ],
+        "87087": [
+          "side studs for ears and nose"
+        ],
+        "93273": [
+          "curved hanging ear"
+        ],
+        "1126": [
+          "rounded nose or tongue"
+        ],
+        "98138": [
+          "round eye"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "drop-ears",
+          "feature": "dog head floppy ears puppy drooping ears",
+          "shape": "Paired curved panels down the sides of a canine face",
+          "how": "Use two outward 87087 side studs per cheek. Attach a vertical 3020 plate and two 93273 curved slopes. Mirror the opposite side and leave room to turn the neck.",
+          "benefit": "Two supports keep a wide ear aligned. Avoid for narrow skulls without lateral clearance.",
+          "parts": [
+            "87087",
+            "3020",
+            "93273"
+          ]
+        },
+        {
+          "id": "muzzle",
+          "feature": "dog muzzle black nose open jaw tongue",
+          "shape": "White snout with rounded black nose and red tongue",
+          "how": "Carry two forward 87087 studs on a white 3004. Bridge with 35480 and cap with 1126. Seat a red 1126 on the centered 15573 below the snout.",
+          "benefit": "A projecting nose and separated tongue make a fixed open mouth. Keep a gap below the snout.",
+          "parts": [
+            "87087",
+            "3004",
+            "35480",
+            "1126",
+            "15573"
+          ]
+        }
+      ],
+      "ordered_sha256": "7101abd550ce430c97b8dbaf7267dee391a896aa115fa7be93ba5e8bde3e6072"
+    },
+    {
+      "id": "paws",
+      "feature": "dog paws blunt toes on articulated feet",
+      "keywords": [
+        "puppy foot",
+        "canine paw pads",
+        "animal paws",
+        "front paws",
+        "hind paws",
+        "paw tiles",
+        "blunt claws",
+        "hound feet"
+      ],
+      "lesson": "Repeat this single foot at each ankle. Retain the 3623 crossbar and 3023b center carrier. Swap pointed claws and their clips for three flat 3070b tile ends. Keep the contact plane level.",
+      "placements": [350, 351, 352, 353, 354, 409, 410, 411],
+      "part_keywords": {
+        "3070b": [
+          "square toe tile"
+        ],
+        "3623": [
+          "toe crossbar"
+        ],
+        "3023b": [
+          "center toe carrier"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "toe-pads",
+          "feature": "dog paw pads flat toes puppy feet",
+          "shape": "Three staggered tiled toes on one foot",
+          "how": "Cap the outer two studs of the sideways 3623 with 3070b tiles. Set the third tile forward on the 3023b. Use the existing mounting frame of each foot.",
+          "benefit": "Retains a broad stance on jointed legs. Avoid round contacts or extensions below the floor.",
+          "parts": [
+            "3070b",
+            "3023b",
+            "3623"
+          ]
+        }
+      ],
+      "ordered_sha256": "ea57539fa872c062027de9eb2be42f673ad6c43c220d6f84653fd99b0cc3e4d8"
+    },
+    {
+      "id": "tail",
+      "feature": "dog tail upright white tipped tail",
+      "keywords": [
+        "short raised tail",
+        "beagle tail",
+        "puppy tail",
+        "hound tail tip",
+        "tapered animal tail",
+        "canine tail"
+      ],
+      "lesson": "Leave the rump plate on the body. Anchor a 4032a round plate to four free studs of 3020. Taper with 98100 and stack four 3062b rounds before a white 59900 tip. Fixed upright pose.",
+      "placements": [295, 415, 416, 417, 418, 419, 420, 421],
+      "part_keywords": {
+        "4032a": [
+          "round tail base"
+        ],
+        "98100": [
+          "tapered root"
+        ],
+        "3062b": [
+          "round tail shaft"
+        ],
+        "59900": [
+          "white tail tip"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "taper",
+          "feature": "upright dog tail white tip tapered tail",
+          "shape": "Narrow round stack with a broad root",
+          "how": "Start with a 4032a on a flat two by two seat. Center a 98100 cone, then 3062b rounds and a 59900 cap. Change color near the tip.",
+          "benefit": "A broad root narrows to a single stud. Keep this stack short and vertical. It cannot act as a flexible load-bearing joint.",
+          "parts": [
+            "4032a",
+            "98100",
+            "3062b",
+            "59900"
+          ]
+        }
+      ],
+      "ordered_sha256": "13f3ae82d52f8bd0201f8bfb4e9d871d067afb7368f1354a3dc6333720d02a74"
+    }
+  ],
+  "placement_sha256": "236e57fab55aae7647c41d0dde20f73ab043665a95d75bf0005463564d5328fd",
+  "ordered_sha256": "613c660d662e0c59048068e253408ce1ac656c350d45c91a68477d4ab43d7113"
+}

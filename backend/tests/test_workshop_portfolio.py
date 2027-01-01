@@ -127,7 +127,11 @@ def test_archive_images_and_subassemblies_refer_to_real_placements():
                 assert {x[0] for x in sample["studs_index_xyz_normal"]} <= set(sample["sample"])
                 with Image.open(BytesIO(book.read(key + ".webp"))) as image:
                     image.verify()
-                if "parent" in row:
+                if row.get("sections_only"):
+                    assert row["host_replay_verified"] and row["parent"] == path.stem
+                    assert row["parent"] not in rows
+                    assert row["parent"] + ".json" not in book.namelist()
+                elif "parent" in row:
                     assert row["parent"] in rows
 
 
@@ -250,6 +254,20 @@ def test_executed_methods_are_reported_by_the_real_sandbox():
 def test_each_reviewed_build_replays_and_sections_are_exact(path):
     brief = json.loads(path.read_text())
     with ZipFile(path.with_suffix(".zip")) as book:
+        if brief.get("sections_only"):
+            index = json.loads(book.read("index.json"))
+            assert path.stem not in index and brief["sections"]
+            for section in brief["sections"]:
+                key = path.stem + "-" + section["id"]
+                assert index[key]["host_ordered_sha256"] == brief["ordered_sha256"]
+                selected = json.loads(book.read(key + ".json"))["placements"]
+                assert len(selected) == len(set(section["placements"]))
+                pieces = [
+                    ldraw.Instance(name[:-4], color, xyz, matrix)
+                    for color, xyz, matrix, name in map(ldraw.read1, selected)
+                ]
+                assert fingerprint(pieces, ordered=True) == section["ordered_sha256"]
+            return
         lines = json.loads(book.read(path.stem + ".json"))["placements"]
         for section in brief["sections"]:
             selected = json.loads(book.read(path.stem + "-" + section["id"] + ".json"))

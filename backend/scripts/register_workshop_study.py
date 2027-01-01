@@ -84,22 +84,35 @@ def register(parts, brief, *, directory=REF / "portfolio"):
         "placement_sha256": identity,
         "replay_verified": not visual,
     }
-    book.add(
-        name,
-        "model",
-        brief["domain"],
-        brief["title"],
-        expanded(
-            brief["domain"], brief, brief["shape"], {p.part for p in parts}, title=brief["title"]
-        ),
-        advisory + brief["lesson"],
-        "Study the silhouette."
-        if visual
-        else "Reuse the mounting principles at the subject's proportions.",
-        parts=parts,
-        visual_only=visual,
-        **credit,
-    )
+    # A verified host can document attachments without becoming a body candidate.
+    sections_only = brief.get("sections_only", False)
+    if not isinstance(sections_only, bool) or (sections_only and (visual or not brief["sections"])):
+        raise ValueError("Section-only registration needs reviewed sections")
+    if not sections_only:
+        book.add(
+            name,
+            "model",
+            brief["domain"],
+            brief["title"],
+            expanded(
+                brief["domain"], brief, brief["shape"], {p.part for p in parts}, title=brief["title"]
+            ),
+            advisory + brief["lesson"],
+            "Study the silhouette."
+            if visual
+            else "Reuse the mounting principles at the subject's proportions.",
+            parts=parts,
+            visual_only=visual,
+            **credit,
+        )
+    if sections_only:
+        # Retain the evidence for each published placement without storing
+        # geometry for unrelated or private parts of the source.
+        flags = {
+            "sections_only": True,
+            "host_ordered_sha256": brief["ordered_sha256"],
+            "host_replay_verified": True,
+        }
     for section in brief["sections"]:
         indices = section["placements"]
         if (
@@ -112,6 +125,8 @@ def register(parts, brief, *, directory=REF / "portfolio"):
             raise ValueError("A section needs an exact placement selection and a lesson")
         source = name + "-" + section["id"]
         selected = [parts[i - 1] for i in indices]
+        if sections_only and fingerprint(selected, ordered=True) != section.get("ordered_sha256"):
+            raise ValueError("Section does not match its approved placements")
         book.add(
             source,
             "section",

@@ -230,12 +230,14 @@ def test_workshop_notes_are_owner_only_opt_in_and_scoped_to_the_review(client):
         "part_gaps": [{"part": "10048", "section": "hair"}],
         "mechanism_decisions": [{"status": "installed", "source": "toucan"}],
         "section_fits": {"attempts": [{"reason": "functional goal missed"}]},
+        "tool_history": [{"turn": 1, "tool": "notes", "decision": "Keep the joint"}],
         "unexpected": "SECRET",
     }
     row.update(example_selection={"visual_review": review, "debug": "SECRET"})
     default = call(http, "get_lego_model", {"generation_id": GENERATION_ID})
     assert "build_notes" not in default["structuredContent"]
     notes = call(http, "get_lego_model", request)["structuredContent"]["build_notes"]
+    assert notes["tool_history"] == review["tool_history"]
     assert notes["technique_choices"]["draft"] == chosen
     for key in ("example", "sections", "techniques", "offered", "part_gaps", "mechanism_decisions", "section_fits"):
         assert notes[key] == review[key]

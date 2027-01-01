@@ -195,3 +195,199 @@ def test_study_retention_is_descriptive(tmp_path):
     assert "not edit targets" in w.progress()
     assert "Keep compatible chains intact" in studio.TOOLS
     assert "remove the excess segments" not in studio.TOOLS
+
+
+def test_fit_measured_section_without_a_graft_key(tmp_path):
+    import numpy as np
+
+    from pip_premium_chatgpt.engine import ldraw, section_fit
+    from pip_premium_chatgpt.engine.seated_figure import rotation
+
+    base = ldraw.Instance("3022", 1, np.zeros(3), np.eye(3))
+    tile = ldraw.Instance("3070b", 4, np.array([10, -8, 10]), np.eye(3))
+    host = ldraw.Instance("3022", 0, np.array([20, 0, 0]), rotation(90))
+    model = [host, tile]
+    index = {
+        section_fit.pose(p.part, p.xyz, p.matrix): i for i, p in enumerate(model, 1)
+    }
+    d = SimpleNamespace(
+        path=tmp_path,
+        section_host=(model, index),
+        section_fits={"cap": ([base, tile], {})},
+    )
+    w = studio.Workspace(d)
+    w.invoke("edit_script", "body()")
+    w.invoke("fit_section", "cap 1:1")
+    assert 'studyLocal(1, "3070b", 4, 10, -8, 10, 0, 0, 0)' in w.code
+    assert "studyRemove" not in w.code
+    assert "3022" in w.invoke("extract_assembly", "cap")
+    for arg in ["cap 1:1", "cap 1:2", "cap 1:0", "cap 1", "unknown 1"]:
+        with pytest.raises(ValueError):
+            w.invoke("fit_section", arg)
+
+
+@geometry
+def test_section_search_finds_repeated_supports_without_forcing_inferred_features(
+    tmp_path,
+):
+    import json
+
+    from pip_premium_chatgpt.engine import features, section_fit, study_edits
+
+    d = designer.Design(
+        designer.Options(
+            "local", "a dog", workshop=True, persistent=True, retrieval="keywords"
+        )
+    )
+    d.path = tmp_path
+    d.target = [
+        {
+            "id": n,
+            "section": label,
+            "detail": label,
+            "source": "inference",
+            "priority": "optional",
+        }
+        for n, label in enumerate(["head", "paws", "tail"], 1)
+    ]
+    (tmp_path / "target.json").write_text(
+        json.dumps({"subject": "dog", "features": d.target})
+    )
+    features.refresh(d, "dog")
+    base = study_edits.select(d)
+    assert base == "medieval-dragon-31161"
+    assert all(f["source"] == "inference" for f in d.target)
+    assert not set(d.retrieval.hits).intersection({1, 2, 3})
+    assert "studyLocal" in section_fit.prepare(d, base)
+    rows = json.loads((tmp_path / "section-options.json").read_text())
+    assert sorted(
+        sum(m["add"] for m in r["anchors"].values()) for r in rows.values()
+    ) == [7, 12, 39]
+    assert sum(len(r["lessons"]) for r in rows.values()) == 4
+
+
+def test_repeat_fit_requires_the_same_support_pattern():
+    import numpy as np
+
+    from pip_premium_chatgpt.engine import ldraw, section_fit
+
+    def piece(part, x):
+        return ldraw.Instance(part, 4, np.array([x, 0, 0]), np.eye(3))
+
+    section = [piece("3022", 0), piece("3024", 20), piece("3070b", 40)]
+    body = section[:2] + [piece("3022", 100), piece("3070b", 140)]
+    index = {
+        section_fit.pose(p.part, p.xyz, p.matrix): i for i, p in enumerate(body, 1)
+    }
+    assert list(section_fit.options(section, body, index)) == [1]
+    # A non-grid offset must not silently snap to a different placement.
+    assert not section_fit.options([section[0], piece("3024", 20.5)], body, index)
+
+
+@geometry
+def test_swivel_transfers_a_separate_load_without_overwriting_edits(
+    tmp_path, monkeypatch
+):
+    import numpy as np
+
+    from pip_premium_chatgpt.engine import assemblies, ldraw, section_fit
+    from pip_premium_chatgpt.engine.seated_figure import rotation
+
+    def piece(n, pos, color=0):
+        return ldraw.Instance(n, color, np.array(pos), np.eye(3))
+
+    module = assemblies.Module(
+        "fixture",
+        "pivot",
+        [
+            piece("3680", [0, 0, 0]),
+            piece("3679", [0, 0, 0], 71),
+            piece("3795", [0, -8, 0]),
+        ],
+        1,
+        1,
+        (),
+    )
+    host = ldraw.Instance("3022", 0, np.ones(3), rotation(30, 0))
+    lines = ['studyLocal(1, "3022", 0, 0, -8, 60, 0, 0, 0)']
+    design = SimpleNamespace(
+        path=tmp_path,
+        section_host=([host], {}),
+        section_fits={"platform": ([], {1: ([1], lines)})},
+        swivels={module.key: module},
+    )
+    workspace = studio.Workspace(design)
+    workspace.code = "body()"
+    workspace.invoke("fit_section", "platform 1")
+    assert "3679" in workspace.invoke("extract_assembly", module.key)
+    arg = "platform 1 swivel " + module.key
+    with pytest.raises(ValueError):
+        section_fit.append(workspace.code, arg + "x", design)
+    import json
+
+    design.feature_plan = {
+        "studies": {"sections": [{"section": "platform", "id": "platform"}]}
+    }
+    (tmp_path / "bearing-options.json").write_text(
+        json.dumps([{"key": module.key, "targets": ["platform swivel"]}])
+    )
+    original = workspace.code
+    workspace.current = "v1"
+    workspace.records["v1"] = {"valid": True, "exportable": True}
+    assert not section_fit.alternative(design, original, validate=lambda src: False)
+
+    def preflight(src):
+        assert '"3679"' in src and '"3680"' in src
+        return SimpleNamespace(ready=lambda: True)
+
+    monkeypatch.setattr(studio.review, "construct", preflight)
+    suggestion = workspace.progress()
+    assert list(studio.commands(suggestion)) == [
+        ("fit_section", arg),
+        ("run_script", ""),
+        ("view_image", "rear side"),
+    ]
+    assert workspace.code == original
+    assert arg not in workspace.progress()
+    workspace.invoke("fit_section", arg)
+    for part in ("3680", "3679", "3795", "3022"):
+        assert workspace.code.count(f'"{part}"') == 1
+    assert "studyRemove" not in workspace.code
+    for code in (workspace.code, original.replace("60,", "80,")):
+        with pytest.raises(ValueError):
+            section_fit.append(code, arg, design)
+
+
+def test_alternative_matches_inferred_load_named_by_support():
+    from pip_premium_chatgpt.engine.section_fit import target_match
+
+    arm = {"section": "arm", "detail": "Carries the platform on its end"}
+    load = {
+        "section": "platform",
+        "source": "inference",
+        "goal": "travel",
+        "mechanism": "pose",
+    }
+    assert target_match("platform", ["arm"], [arm, load])
+    assert not target_match("platform", ["arm"], [arm, dict(load, mechanism="fixed")])
+    assert not target_match("platform", ["arm"], [arm, dict(load, source="user")])
+    assert not target_match("platform", ["base"], [arm, load])
+    other = {"section": "boom", "goal": "travel", "mechanism": "pivot"}
+    assert target_match("platform", ["boom"], [other, load])
+    assert not target_match("platform", ["boom"], [other, dict(load, goal="fold")])
+
+
+def test_alternative_prefers_load_with_visible_rotation():
+    from pip_premium_chatgpt.engine.section_fit import motion_priority
+
+    a = 'studyLocal(1, "3022", 0, 0, -8, 0, 0, 0, 0)'
+    b = 'studyLocal(1, "3022", 0, 0, -16, 0, 0, 0, 0)'
+    c = 'studyLocal(1, "3022", 0, 0, -8, 40, 0, 0, 0)'
+    design = SimpleNamespace(
+        section_fits={
+            "stack": ([], {1: ([1], [a, b])}),
+            "arm": ([], {1: ([1], [a, c])}),
+        }
+    )
+    assert motion_priority({"id": "stack"}, design) == 0
+    assert motion_priority({"id": "arm"}, design) == 40

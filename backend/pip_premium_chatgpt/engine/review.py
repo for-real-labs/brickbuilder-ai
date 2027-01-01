@@ -205,6 +205,9 @@ def assess(
         if joints := report.get("mechanical_connections"):
             rows.append(
                 say(
+                    "Reward useful, well-integrated mechanisms under part choice when "
+                    "they support the subject without sacrificing appearance or stability. "
+                    "Joint counts alone do not establish motion or clearance. "
                     "Measured connections (check function, no count quota): "
                     + json.dumps(joints)
                 )

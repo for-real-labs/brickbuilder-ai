@@ -71,6 +71,26 @@ def matches(model):
                 yield (i, j), fit
 
 
+def turntables(model):
+    """Apply the ordinary turntable seat rule in the local assembly frame."""
+    frames = defaultdict(list)
+    for i, obj in enumerate(model):
+        if obj.part in {"3680", "3679"}:
+            frames[tuple(obj.xyz.round(5))].append(i)
+    for group in frames.values():
+        if len(group) != 2:
+            raise ValueError("Incomplete or shared turntable")
+        a, b = sorted(group, key=lambda k: model[k].part, reverse=True)
+        base, top = model[a], model[b]
+        if (
+            (base.part, top.part) != ("3680", "3679")
+            or not np.allclose(base.xyz, top.xyz, atol=1e-6, rtol=0)
+            or not np.allclose(base.matrix[:, 1], top.matrix[:, 1], atol=1e-7, rtol=0)
+        ):
+            raise ValueError("Invalid turntable seat")
+        yield (a, b), {"kind": "turntable", "pull": [0, -1, 0]}
+
+
 def compound(model):
     # The ball and the shaft may both be occupied. A single-host catalog
     # chain cannot represent a hub carried by an articulated axle.
@@ -84,6 +104,7 @@ def compound(model):
     if not all(np.isfinite(p.xyz).all() and np.isfinite(p.matrix).all() for p in model):
         raise ValueError("Non-finite transform")
     joints = dict(matches(model))
+    joints.update(turntables(model))
     if any(
         fit in _index("connector_fits.json").get(model[a].part, ())
         for (a, _), fit in joints.items()

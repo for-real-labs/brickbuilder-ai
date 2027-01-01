@@ -11,6 +11,7 @@ from . import (
     parts,
     provider,
     review,
+    section_fit,
     study_edits,
     targets,
 )
@@ -45,8 +46,13 @@ literal block by giving old text, a line containing only >>>, then replacement t
 The selected assembly is already loaded when provided. Keep its working joints.
 Record in @notes which assemblies suit the request and which joints to keep.
 Keep compatible chains intact, including their length and working connections.
-Judge the result from several angles. Change an assembly only for a specific
-need such as an explicit request, a fit problem or a missing function.
+After a verified baseline, test one promising compatible assembly from another
+example when budget permits. A working baseline is a fallback, not a reason
+to skip a measured alternative. Prioritize a suggested fit as your next batch
+before cosmetic edits. Run it separately and inspect both versions. Compare
+useful movement, stability, construction and appearance. Record the tradeoff
+in @notes. Keep the baseline if the trial fails or does not improve the build.
+Respect the request and skip incompatible ideas. Do not invent extra requirements.
 Record the identity features you need in @notes. Build a complete, recognizable
 candidate FIRST, including its focal features, distinctive proportions, finished
 tips and a deliberate color scheme. Preserve depth and expressive shaping. Avoid leaving temporary stubs.
@@ -167,6 +173,7 @@ class Workspace:
         self.checkpoint = None
         self.last_error = None
         self.recoveries = []
+        self.offered_alternative = False
 
     def recover(self, turn):
         """Return to the last good branch after the same compile error twice."""
@@ -210,6 +217,12 @@ class Workspace:
             if candidates:
                 return text + " Repair locally or restore a verified candidate."
             return text + " Prioritize a complete verified version now."
+        option = ""
+        if not self.offered_alternative:
+            option = section_fit.alternative(
+                self.design, self.code, validate=lambda src: review.construct(src).ready()
+            )
+            self.offered_alternative = bool(option)
         meta = record.get("study_adaptation", {})
         sections = meta.get("section_plan", {})
         retained = {
@@ -220,6 +233,7 @@ class Workspace:
             text + f" Retained/original per section: {retained}. "
             f"Added {len(meta.get('added', []))} placements. Check requested features "
             "and working connections. Retention counts are descriptive, not edit targets."
+            + option
         )
 
     def status(self):
@@ -303,6 +317,16 @@ class Workspace:
                 }
             )
         if tool == "extract_assembly":
+            sections = getattr(self.design, "section_fits", {})
+            if args in getattr(self.design, "swivels", {}):
+                return "\n".join(
+                    f"{i} {p.line()}"
+                    for i, p in enumerate(self.design.swivels[args].pieces[:80], 1)
+                )
+            if args in sections:
+                return "\n".join(
+                    f"{i} {p.line()}" for i, p in enumerate(sections[args][0][:80], 1)
+                )
             return inspect_assembly(args)
         if tool == "find_parts":
             return find_parts(args)
@@ -319,10 +343,15 @@ class Workspace:
             self.current = args
             (self.path / "working.lua").write_text(self.code)
             return self.status()
-        if tool == "edit_script":
-            self.code = edit(self.code, args)
+        if tool in ("edit_script", "fit_section"):
+            if tool == "fit_section":
+                self.code = section_fit.append(self.code, args, self.design)
+            else:
+                self.code = edit(self.code, args)
             self.current = None
             (self.path / "working.lua").write_text(self.code)
+            if tool == "fit_section":
+                return f"Applied {args}. Run and check connections before accepting."
             return "Saved, run_script required"
         if tool == "run_script":
             if args not in ("", "probe"):
@@ -362,7 +391,7 @@ class Workspace:
         ran = False
         before = self.code, self.current
         for tool, args in commands(text):
-            if ran and tool in ("edit_script", "restore"):
+            if ran and tool in ("edit_script", "restore", "fit_section"):
                 blocks.append(
                     say("Paused before the next edit. Inspect the real result first.")
                 )
@@ -372,7 +401,7 @@ class Workspace:
                 result = self.invoke(tool, args)
             except (ValueError, KeyError, IndexError, OSError) as error:
                 result = f"Error: {str(error)[:400]}"
-                if tool in ("edit_script", "restore"):
+                if tool in ("edit_script", "restore", "fit_section"):
                     self.code, self.current = before
                     (self.path / "working.lua").write_text(self.code)
                     blocks.append(
@@ -396,6 +425,14 @@ class Workspace:
                     "tool": tool,
                     "version": self.current,
                     "result": result[:700] if isinstance(result, str) else args[:100],
+                    **(
+                        {"target": args[:120]}
+                        if tool in {
+                            "find_examples", "extract_assembly", "find_parts",
+                            "render_model", "read_script", "restore", "run_script",
+                        } and args
+                        else {}
+                    ),
                 }
             )
             blocks.extend(
@@ -431,6 +468,7 @@ def prepare(design):
     if name:
         items = targets.original(design) + targets.edit_goals(design)
         items = study_edits.open_source(design, items, name)
+        design.sys += "\n" + section_fit.prepare(design, name)
     else:
         items = design.input()
         if design.assembly_guidance:
@@ -457,7 +495,7 @@ def generate(design):
         items.append(
             say(
                 f"Turn {turn}/12. Approx. ${remaining - reserve:.2f} available before final review. "
-                "Use @tool_name lines. Finish once verified and visually satisfactory."
+                "Use @tool_name lines. Finish after verification, visual review and any affordable fit trial."
             )
         )
         try:
