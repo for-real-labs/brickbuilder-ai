@@ -43,6 +43,15 @@ literal block by giving old text, a line containing only >>>, then replacement t
 @finish_model optional verified version such as v1
 
 The selected assembly is already loaded when provided. Keep its working joints.
+Before coding, compare the donor side view with the requested subject.
+Record in @notes which assemblies already suit it, which are oversized or
+misplaced, and which connections to keep. A good face alone cannot carry a
+conversion. Fit the whole profile to the subject on the FIRST complete build.
+Preserve useful articulation and core construction. Where the donor has an
+exaggerated extension or chain, retain its proximal bearing if suitable,
+remove the excess segments together with dependent trim, and build a shaped,
+appropriately sized end on that mount. Keep useful secondary assemblies.
+Judge the result in the side view as well as the most flattering angle.
 Record the identity features you need in @notes. Build a complete, recognizable
 candidate FIRST, including its focal features, distinctive proportions, finished
 tips and a deliberate color scheme. Remove conflicting details across the whole
@@ -182,11 +191,14 @@ class Workspace:
             return text + " Prioritize a complete verified version now."
         meta = record.get("study_adaptation", {})
         sections = meta.get("section_plan", {})
-        retained = {name: row["retained"] for name, row in sections.items()}
+        retained = {
+            name: f"{row['retained']}/{row['retained'] + row['removed']}"
+            for name, row in sections.items()
+        }
         return (
-            text + f" Retained by original section: {retained}. "
+            text + f" Retained/original per section: {retained}. "
             f"Added {len(meta.get('added', []))} placements. Check requested features "
-            "and the transition to the existing build. Save improvements before polishing."
+            "and proportions of nearly intact sections. Correct obvious donor traits before polishing."
         )
 
     def status(self):
