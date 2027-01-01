@@ -6,7 +6,7 @@
 
 ## What changed
 
-The opt-in builder uses a private workspace, design notes and a continuing conversation for one job. It can inspect examples and catalog parts, read and change the working script, run the Lua sandbox, request camera angles, see renders, inspect connections and propose a verified model. The planner and independent visual selection remain separate. The service flag is `PIP_PERSISTENT_AGENT=1`.
+The default Premium builder uses a private workspace, design notes and a continuing conversation for one job. It can inspect examples and catalog parts, read and change the working script, run the Lua sandbox, request camera angles, see renders, inspect connections and propose a verified model. The planner and independent visual selection remain separate. Set `PIP_PERSISTENT_AGENT=0` for the staged workflow.
 
 ## Why
 
@@ -14,7 +14,7 @@ The staged pipeline gives each revision a compact snapshot. This experiment test
 
 ## What stayed the same
 
-The staged builder is the default. Both routes use the existing model, $2 per-job cap, reviewed construction library, stock checks, mandatory physical validation, assembly replay and export audit. No species-specific conversion or generated examples were added.
+Both routes use the existing model, $2 per-job cap, reviewed construction library, stock checks, mandatory physical validation, assembly replay and export audit. No species-specific conversion or generated examples were added.
 
 ## Results
 
@@ -37,4 +37,4 @@ The follow-up safeguards have offline coverage only. This small sample cannot es
 
 ## Where it lives
 
-See `studio.py`, `study_edits.py`, `pipeline.py` and `articulated.py` in `backend/pip_premium_chatgpt/engine`. The service adapter and worker propagate the opt-in flag. Tests live in `backend/tests/test_workshop_studio.py`.
+See `studio.py`, `study_edits.py`, `pipeline.py` and `articulated.py` in `backend/pip_premium_chatgpt/engine`. The service adapter and worker propagate the workflow setting. Tests live in `backend/tests/test_workshop_studio.py`.

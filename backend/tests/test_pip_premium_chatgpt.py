@@ -30,7 +30,7 @@ def test_site_passes_input_to_its_own_worker_and_keeps_editable_steps(tmp_path, 
     monkeypatch.setenv("UNRELATED_TOKEN", "never inherit this")
     monkeypatch.setenv("OPENAI_API_KEY", "test-vector-key")
     monkeypatch.setenv("PIP_RETRIEVAL", "hybrid+sonnet")
-    monkeypatch.setenv("PIP_PERSISTENT_AGENT", "1")
+    monkeypatch.delenv("PIP_PERSISTENT_AGENT", raising=False)
     key = "fake-test-credential"
     def run(work, job, on_event):
         assert job["persistent"] is True
@@ -202,6 +202,6 @@ def test_premium_worker_uses_construction_study_by_default(monkeypatch):
     monkeypatch.setattr(pipeline, "run", run)
     assert worker.main() == 0
     options = run.call_args.args[0]
-    assert not options.persistent
+    assert options.persistent
     assert options.workshop and options.strategy == "G" and options.invent
     assert options.retrieval == "auto" and options.cap == 2.0

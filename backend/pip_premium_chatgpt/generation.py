@@ -120,7 +120,7 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *
     try:
         job = {"prompt": prompt, "photos": paths, "key": key,
                "retrieval": os.getenv("PIP_RETRIEVAL", "auto"),
-               "persistent": os.getenv("PIP_PERSISTENT_AGENT") == "1",
+               "persistent": os.getenv("PIP_PERSISTENT_AGENT", "1") != "0",
                "embedding_key": os.getenv("OPENAI_API_KEY")}
         if approved_assemblies is not None:
             job["approved_assemblies"] = approved_assemblies

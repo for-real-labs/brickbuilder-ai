@@ -5,8 +5,12 @@ from types import SimpleNamespace
 import pytest
 
 from pip_premium_chatgpt.engine import designer, pipeline, provider, studio
+from pip_premium_chatgpt.engine.paths import LIB
+
+geometry = pytest.mark.skipif(not (LIB / "parts/3001.dat").is_file(), reason="Needs LDraw")
 
 
+@geometry
 def test_agent_keeps_history_and_exports_only_verified_work(tmp_path, monkeypatch):
     d = designer.Design(
         designer.Options("test", "a bench", workshop=True, persistent=True)
@@ -54,10 +58,15 @@ def test_workspace_patch_and_tool_boundaries(tmp_path):
     ):
         with pytest.raises(ValueError):
             w.invoke(tool, arg)
-    assert "Tile" in w.invoke("find_parts", "3070b")
     assert w.invoke("find_examples", "")
 
 
+@geometry
+def test_part_lookup_returns_stocked_tile():
+    assert "Tile" in studio.find_parts("3070b")
+
+
+@geometry
 def test_duplicate_socket_reports_piece_ids_to_editor():
     import json
 

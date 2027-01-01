@@ -111,9 +111,9 @@ The designer receives a measured interface map, a sample of upright studs and a 
 
 `studyWheel` installs an upright road wheel with bearing post and axle. `studyJoint` installs a pitched hinge or a handle and clips. `studyMount` seats an accessory on a measured host. These options still need clearance and assembly checks in context. Individual pieces use `studyPart`. Check actual part IDs, removed indices and shifts against the declared section plan in the final report. Visual review compares candidates to the original render and the request when the call fits the remaining budget.
 
-### Persistent building agent experiment
+### Persistent building agent
 
-Set `PIP_PERSISTENT_AGENT=1` on the backend to opt new Premium jobs into the experiment. For a direct worker invocation set the boolean `persistent` field. The staged workflow remains the default. Both use the same job budget and output validation.
+Premium uses the persistent building agent by default. Set `PIP_PERSISTENT_AGENT=0` or pass `persistent=false` directly to the worker to use the staged workflow. Both use the same job budget and output validation.
 
 The planner retrieves construction knowledge and loads the selected reviewed assembly. Within the job, one builder keeps the full exchange of commands and results, its Lua workspace and explicit notes. It can inspect reviewed assemblies, look up parts, edit, run the existing sandbox, check replay and connections, and inspect renders from different cameras. A turn ends before a second edit after execution so the agent can react to actual results. There are at most 12 turns and 12 commands per response. The provider's context and spend limits can stop the loop sooner.
 

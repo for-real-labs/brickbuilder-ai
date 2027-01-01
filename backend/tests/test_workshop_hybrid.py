@@ -21,7 +21,7 @@ from pip_premium_chatgpt.engine import (
     techniques,
 )
 from pip_premium_chatgpt.engine.designer import Options
-from pip_premium_chatgpt.engine.paths import write_json
+from pip_premium_chatgpt.engine.paths import LIB, write_json
 
 
 def unit(axis=0):
@@ -623,6 +623,7 @@ def test_workshop_uses_only_user_images(tmp_path, monkeypatch, upload):
         assert (tmp_path / "inputs/original-1.png").read_bytes() == photo.read_bytes()
 
 
+@pytest.mark.skipif(not (LIB / "LDConfig.ldr").is_file(), reason="Needs LDraw colors")
 def test_uploaded_car_profile_is_private_to_vehicle_fit(tmp_path, monkeypatch):
     from PIL import Image
 
