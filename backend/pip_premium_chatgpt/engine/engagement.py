@@ -11,6 +11,9 @@ from . import contact, ldraw
 # Only for signed relative poses. Exact seated limits differ from snap travel.
 FLEX = {
     ("14704", "ball"): ((0, 4, -20), 2, 8, 8.1, 7),
+    ("14419", "ball"): ((30, 4, 0), 0, 8, 8.1, 7),
+    ("53989", "bar"): ((33, 17.5, 0), 0, 5, 4.1, 11),
+    ("14418", "ball"): ((30, 4, 0), 0, 8, 8.1, 7),
     ("15712", "clip"): ((0, -6, 0), 2, 4, 7, 5),
     ("60897", "clip"): ((0, 4, -20), 1, 4, 7, 5),
     ("61252", "clip"): ((0, 2, -20), 0, 4, 7, 5),
@@ -20,6 +23,12 @@ FLEX = {
     ("2429", "hinge"): ((0, 4, 0), 1, 4, 8, 5),
     ("2449", "pin"): ((0, 67, 0), 1, 6, 6.5, 11),
     ("6541", "pin"): ((0, 10, 0), 2, 10, 7, 20),
+    ("3700", "pin"): ((0, 10, 0), 2, 10, 8, 20),
+    ("48171", "pin"): ((0, 10, 0), 2, 20, 7, 20),
+    ("48172", "pin"): ((0, 10, 0), 2, 20, 8, 20),
+    ("47455", "pin"): ((0, -10, 0), 1, 10, 8, 20),
+    ("80563", "snap"): ((0, 0, 0), 1, 6, 10, 14),
+    ("61332", "pin"): ((-10, 0, 0), 0, 10, 7, 20),
     ("4459", "pin"): ((10, 0, 0), 0, 10, 7, 20),
     ("2736", "axle"): ((15, 0, 0), 0, 3, 6, 5),
     ("35480", "bar"): ((10, 0, 0), 1, 4, 4.1, 16),
@@ -48,6 +57,9 @@ def verify(host, part, kind, offset, rotation, direction):
     if abs(np.linalg.norm(d) - 1) > 1e-6 or not captures(a, b, d):
         return False
     envelope = FLEX.get((host, kind))
+    if (host, part, kind) == ("48172", "47455", "pin"):
+        # The two opposite pin holes have separate engagement volumes.
+        envelope = ((np.copysign(30, offset[0]), 10, 0), 0, 10, 7, 20)
     if envelope:
         center, axis, depth, radius, travel = envelope
         cylinder = (center, np.eye(3)[axis], (depth, radius, 0))

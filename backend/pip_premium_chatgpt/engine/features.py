@@ -89,6 +89,10 @@ def subject(text):
         return max(main, key=lambda d: len(tokens(DOMAINS[d]) & words))
     if words & tokens(DOMAINS["woodland"]):
         return "woodland"
+    # A drake can also be a male duck. Require a fantasy cue when the
+    # request has no explicit family, and preserve bird matches above.
+    if "drake" in words and words & {"horned", "firebreathing", "mythical", "fantasy"}:
+        return "fauna"
     # A hand or foot alone is useful in a figure request. Preserve more specific
     # subjects such as a bird's feet, a car body or the hands of a clock.
     anatomy = tokens("torso forearm elbow wrist ankle")

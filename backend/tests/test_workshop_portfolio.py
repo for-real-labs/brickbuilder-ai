@@ -673,3 +673,21 @@ def test_measured_fisherman_sections_reach_designer(tmp_path, subject, query, se
 def test_reviewed_figure_stays_out_of_other_domains(tmp_path, subject, query):
     d = design(tmp_path, subject, query, "")
     assert "waters-edge" not in str(features.blocks(d) + techniques.suggestions(d))
+
+
+def test_medieval_dragon_study_reaches_the_designer(tmp_path):
+    slug = "medieval-dragon-31161"
+    d = design(tmp_path, "A horned drake with folded wings", "wings", "bat wing ribbed fan")
+    content = features.blocks(d) + techniques.suggestions(d)
+    assert d.feature_plan["studies"]["model"]["id"] == "reviewed-" + slug
+    assert any(
+        b.get("type") == "image" and b.path.stem == f"reviewed-{slug}-wings"
+        for b in content
+    )
+    assert f"lesson-{slug}-fan-trim" in str(content)
+    torso = design(tmp_path, "A green dragon", "torso", "armored chest shoulder bridge")
+    assert f"reviewed-{slug}-torso" in str(features.blocks(torso))
+    assert features.subject("A male drake swimming on a pond") != "fauna"
+    assert features.subject("A bird with a mythical drake on its crest") == "bird"
+    other = design(tmp_path, "A robin with bird feet", "feet", "talons")
+    assert slug not in str(features.blocks(other) + techniques.suggestions(other))
