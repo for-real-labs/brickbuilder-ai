@@ -158,6 +158,12 @@ def generate(design, *, prior_seconds=0, resume_draft=False):
     opts = design.o
     if (design.path / "draft.lua").exists() or (design.path / "attempt.json").exists():
         raise ValueError("A drafting attempt already exists")
+    if opts.persistent:
+        from . import studio
+
+        if resume_draft or not opts.workshop or opts.strategy != "G":
+            raise ValueError("Persistent editing requires a fresh Premium workshop job")
+        return studio.generate(design)
     saved = None
     if resume_draft:
         # Replaying the actual response avoids billing the draft twice when

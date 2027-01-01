@@ -48,6 +48,7 @@ def main():
         prepare(job["approved_assemblies"])
     options = Options(run="build", prompt=job["prompt"], photos=tuple(job["photos"]),
                       workshop=True, cache=True, revisions=2, cap=2.0,
+                      persistent=job.get("persistent") is True,
                       retrieval=job.get("retrieval", "auto"))
     return 0 if pipeline.run(options)["finished"] else 1
 

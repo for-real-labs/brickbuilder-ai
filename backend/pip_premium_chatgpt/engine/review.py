@@ -610,6 +610,9 @@ def view_hashes(folder, names):
         yield hashlib.sha256(pose.read_bytes()).hexdigest()
 
 
+REVISION_GUIDANCE = """
+Inspect the rendered build for recognition, proportions and construction quality. Choose the smallest change that fixes a visible problem. Preserve compatible assemblies, intentional openings and working connections. Use specialized shapes and articulating parts where they express the feature better than rectangular filler. Preserve requested details and material breaks. Inspect the side view for steps and the opposite end for unfinished work. Check every attachment, clearance, loop and seam. Trust the renders over comments. Keep comments very brief. """
+
 PRESERVE_CONSTRUCTION = (
     "Preserve articulated joints, layered shaping, ribs and working load paths. "
     "For pose differences try a listed studyRotate if available, then local edits. "
@@ -779,8 +782,7 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None,
     ask.append(
         say(
             feedback(d, info)
-            + """
-Inspect the rendered build for recognition, proportions and construction quality. Choose the smallest change that fixes a visible problem. Preserve compatible assemblies, intentional openings and working connections. Use specialized shapes and articulating parts where they express the feature better than rectangular filler. Preserve requested details and material breaks. Inspect the side view for steps and the opposite end for unfinished work. Check every attachment, clearance, loop and seam. Trust the renders over comments. Keep comments very brief. """
+            + REVISION_GUIDANCE
             + output
         )
     )

@@ -184,7 +184,7 @@ def connect(model, joints, issue):
         for point, direction in socket_frames(obj, holes):
             key = keyed(point, direction)
             if key in sockets:
-                issue("double_socket", i, sockets[key])
+                issue("double_socket", i, sockets[key][0])
             sockets[key] = i, direction
 
     def link(a, b, direction, weight):

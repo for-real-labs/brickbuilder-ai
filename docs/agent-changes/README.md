@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2027-01-01 | Pip Premium | [Experiment with a persistent building agent](2027-01-01-pip-premium-persistent-agent.md) |
 | 2027-01-01 | Pip Premium | [Review rendered construction directly](2027-01-01-pip-premium-rendered-review.md) |
 | 2027-01-01 | Pip Premium | [Remove automatic web image search](2027-01-01-pip-premium-no-web-images.md) |
 | 2027-01-01 | Pip Premium | [Edit the selected assembly through revision](2027-01-01-pip-premium-selected-assembly.md) |

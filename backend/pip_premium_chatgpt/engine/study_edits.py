@@ -444,8 +444,8 @@ def check_source(path, report):
         raise ValueError("Keep connected original assemblies and their mounts")
 
 
-def draft(design, items, name, retry=False):
-    from . import adaptation, provider, targets
+def open_source(design, items, name):
+    from . import provider, targets
     from .render import render
 
     design.sys = instructions(name, design.o.prompt)
@@ -470,7 +470,13 @@ def draft(design, items, name, retry=False):
             + design.o.prompt
         ),
     ]
-    return adaptation.fit(design, items, name, "study", retry)
+    return items
+
+
+def draft(design, items, name, retry=False):
+    from . import adaptation
+
+    return adaptation.fit(design, open_source(design, items, name), name, "study", retry)
 
 
 def main():
