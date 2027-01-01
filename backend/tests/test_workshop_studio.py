@@ -7,7 +7,9 @@ import pytest
 from pip_premium_chatgpt.engine import designer, pipeline, provider, studio
 from pip_premium_chatgpt.engine.paths import LIB
 
-geometry = pytest.mark.skipif(not (LIB / "parts/3001.dat").is_file(), reason="Needs LDraw")
+geometry = pytest.mark.skipif(
+    not (LIB / "parts/3001.dat").is_file(), reason="Needs LDraw"
+)
 
 
 @geometry
@@ -113,3 +115,38 @@ def test_edits_wait_for_actual_feedback_and_final_pending_script_is_checked(
     monkeypatch.setattr(d, "call", respond)
     assert pipeline.generate(d) == "v2"
     assert versions == ["first()", "last()"]
+
+
+def test_workspace_probes_recovery_and_identical_script_reuse(tmp_path, monkeypatch):
+    built = []
+
+    def stage(path, name, code):
+        built.append(code)
+        (path / name).mkdir()
+        (path / name / "design.lua").write_text(code)
+        return None, {"valid": code != "broken", "exportable": True}
+
+    monkeypatch.setattr(studio.review, "stage", stage)
+    w = studio.Workspace(SimpleNamespace(path=tmp_path))
+    w.invoke("edit_script", "support")
+    w.invoke("run_script", "probe")
+    assert not w.candidates()
+    with pytest.raises(ValueError, match="Probe"):
+        w.invoke("finish_model", "v1")
+    for src in ("complete", "broken"):
+        w.invoke("edit_script", src)
+        w.invoke("run_script", "")
+    assert w.candidates() == ["v2"]
+    w.invoke("restore", "v2")
+    assert w.code == "complete"
+    w.invoke("edit_script", "complete")
+    w.invoke("run_script", "")
+    assert len(built) == 3 and w.current == "v2"
+    w.batch(
+        "@edit_script\npartial\n@edit_script\nmissing\n>>>\nsomething\n@run_script", 2
+    )
+    assert w.code == "complete" and w.current == "v2"
+    assert (tmp_path / "working.lua").read_text() == "complete"
+    with pytest.raises(ValueError):
+        w.invoke("restore", "../invalid")
+    assert w.code == "complete"
