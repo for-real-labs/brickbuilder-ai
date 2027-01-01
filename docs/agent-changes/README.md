@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2027-01-01 | Pip Premium | [Keep example search available after a truncated plan](2027-01-01-pip-premium-planning-recovery.md) |
 | 2026-12-31 | Pip Premium | [Pose existing assemblies during revision](2026-12-31-pip-premium-joint-poses.md) |
 | 2026-12-31 | Pip Premium | [Limit examples to reviewed builds](2026-12-31-pip-premium-reviewed-library.md) |
 | 2026-12-31 | Pip Premium | [Check articulated connectors in their local frames](2026-12-31-pip-premium-connector-validation.md) |

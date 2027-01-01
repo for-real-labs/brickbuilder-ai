@@ -508,3 +508,59 @@ def test_nested_grip_searches_hand_arm_and_action_without_changing_the_subject(
     assert "technique:hold" in hits
     assert d.retrieval.subject == "boat"
     assert d.retrieval.hits[0] == {}
+
+
+@pytest.mark.parametrize("cut", ["outline", "feature", "first"])
+def test_truncated_plan_keeps_search_available(tmp_path, monkeypatch, cut):
+    from pip_premium_chatgpt.engine import designer, targets
+
+    rows = [
+        {"section": name, "detail": detail, "family": "fauna", "source": "request"}
+        for name, detail in [
+            ("torso", "A deep chest and narrow waist"),
+            ("head", "Long muzzle above the chest"),
+            ("hind legs", "Four legs with bent knees"),
+            ("tail", "A long raised tail"),
+        ]
+    ]
+    prefix = '{"subject":"standing dog","features":['
+    completed = ",".join(map(json.dumps, rows))
+    text = {
+        "outline": prefix + completed + '],"outlines":[{"points":[',
+        "feature": prefix + completed + ',{"section":"unfinished',
+        "first": prefix + '{"section":"unfinished',
+    }[cut]
+
+    def respond(run, phase, *args, **kwargs):
+        assert phase == "target"
+        assert kwargs["max_tokens"] == 8000
+        assert kwargs["cap"] < 2
+        return text, "max_tokens"
+
+    monkeypatch.setattr(provider, "spend", lambda run: 0)
+    monkeypatch.setattr(provider, "complete", respond)
+    options = Options(
+        "dog",
+        "a dog",
+        workshop=True,
+        reference_search=False,
+        retrieval="hybrid+opus" if cut == "first" else "keywords",
+        cap=2,
+    )
+    design = designer.Design(options)
+    design.path = tmp_path
+    targets.prepare(design)
+    record = json.loads((tmp_path / "target.json").read_text())
+    assert design.retrieval.mode == "keywords"
+    assert design.retrieval.log["stages"]["draft"]["queries"] > 0
+    assert design.o.cap == 2
+    if cut == "first":
+        assert record["fallback"]
+        assert design.target[0]["detail"] == "a dog"
+        assert design.retrieval.subject == "a dog"
+    else:
+        assert "fallback" not in record
+        assert record["truncated_after"] == "features"
+        assert design.feature_plan["domain"] == "fauna"
+        assert [f["section"] for f in design.target] == [r["section"] for r in rows]
+        assert design.outlines == []
