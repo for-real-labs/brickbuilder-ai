@@ -223,7 +223,38 @@ def append(code, args, design):
     return result
 
 
-def alternative(design, code):
+def motion_priority(section, design):
+    """Prefer loads whose centers spread across the plane of rotation."""
+    matches = design.section_fits.get(section["id"])
+    if not matches or not matches[1]:
+        return 0
+    _, lines = next(iter(matches[1].values()))
+    points = [json.loads("[" + line[11:-1] + "]")[3:6:2] for line in lines]
+    return max(np.ptp(points, axis=0)) if points else 0
+
+
+def target_match(label, targets, features):
+    """Inferred moving loads may share a donor even across different labels."""
+    pattern = re.compile(r"\b" + re.escape(label) + r"\b", re.IGNORECASE)
+    if any(pattern.search(target) for target in targets):
+        return True
+    # Only expand inferred moving loads. Never override an explicit joint choice.
+    if not any(
+        f.get("source") == "inference"
+        and f.get("goal") == "travel"
+        and f.get("mechanism") != "fixed"
+        and f["section"].casefold() == label.casefold()
+        for f in features
+    ):
+        return False
+    return any(
+        f["section"] in targets
+        and (f.get("goal") == "travel" or pattern.search(f.get("detail") or ""))
+        for f in features
+    )
+
+
+def alternative(design, code, *, validate=None):
     """Offer one concrete experiment after a verified fit, without changing it."""
     if not getattr(design, "swivels", None) or not getattr(
         design, "section_fits", None
@@ -234,7 +265,12 @@ def alternative(design, code):
     if not bearings.exists():
         return ""
     rows = json.loads(bearings.read_text())
-    for section in studies.get("sections", []):
+    attempts = 0
+    for section in sorted(
+        studies.get("sections", []),
+        key=lambda item: motion_priority(item, design),
+        reverse=True,
+    ):
         key = section["id"]
         if key not in design.section_fits:
             continue
@@ -244,9 +280,8 @@ def alternative(design, code):
             if (
                 not label
                 or donor not in design.swivels
-                or not any(
-                    re.search(r"\b" + re.escape(label) + r"\b", target, re.IGNORECASE)
-                    for target in row["targets"]
+                or not target_match(
+                    label, row["targets"], getattr(design, "target", None) or []
                 )
             ):
                 continue
@@ -255,12 +290,21 @@ def alternative(design, code):
                     continue
                 args = f"{key} {anchor} swivel {donor}"
                 try:
-                    append(code, args, design)
-                except ValueError:
+                    candidate = append(code, args, design)
+                    if validate is not None:
+                        if attempts >= 2:
+                            return ""
+                        attempts += 1
+                        if not validate(candidate):
+                            continue
+                except (ValueError, KeyError, TypeError, IndexError):
                     continue
                 return (
-                    f" Optional experiment for {section['section']}: @fit_section {args} "
-                    "then @run_script on a new line. The local seats fit. Check whole-model "
-                    "clearance and compare with the verified version before deciding."
+                    f" Compatible alternative for {label}. The local seats fit. "
+                    "Compare the result with the verified version for clearance and appearance. "
+                    "Keep whichever serves the request better. Your next batch should "
+                    "run only this trial, deferring other edits, or record a specific conflict "
+                    "with the brief or remaining budget in @notes.\n"
+                    f"@fit_section {args}\n@run_script\n@view_image rear side"
                 )
     return ""

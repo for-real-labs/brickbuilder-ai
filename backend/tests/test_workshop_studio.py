@@ -285,7 +285,9 @@ def test_repeat_fit_requires_the_same_support_pattern():
 
 
 @geometry
-def test_swivel_transfers_a_separate_load_without_overwriting_edits(tmp_path):
+def test_swivel_transfers_a_separate_load_without_overwriting_edits(
+    tmp_path, monkeypatch
+):
     import numpy as np
 
     from pip_premium_chatgpt.engine import assemblies, ldraw, section_fit
@@ -332,7 +334,19 @@ def test_swivel_transfers_a_separate_load_without_overwriting_edits(tmp_path):
     original = workspace.code
     workspace.current = "v1"
     workspace.records["v1"] = {"valid": True, "exportable": True}
-    assert "@fit_section " + arg in workspace.progress()
+    assert not section_fit.alternative(design, original, validate=lambda src: False)
+
+    def preflight(src):
+        assert '"3679"' in src and '"3680"' in src
+        return SimpleNamespace(ready=lambda: True)
+
+    monkeypatch.setattr(studio.review, "construct", preflight)
+    suggestion = workspace.progress()
+    assert list(studio.commands(suggestion)) == [
+        ("fit_section", arg),
+        ("run_script", ""),
+        ("view_image", "rear side"),
+    ]
     assert workspace.code == original
     assert arg not in workspace.progress()
     workspace.invoke("fit_section", arg)
@@ -342,3 +356,38 @@ def test_swivel_transfers_a_separate_load_without_overwriting_edits(tmp_path):
     for code in (workspace.code, original.replace("60,", "80,")):
         with pytest.raises(ValueError):
             section_fit.append(code, arg, design)
+
+
+def test_alternative_matches_inferred_load_named_by_support():
+    from pip_premium_chatgpt.engine.section_fit import target_match
+
+    arm = {"section": "arm", "detail": "Carries the platform on its end"}
+    load = {
+        "section": "platform",
+        "source": "inference",
+        "goal": "travel",
+        "mechanism": "pose",
+    }
+    assert target_match("platform", ["arm"], [arm, load])
+    assert not target_match("platform", ["arm"], [arm, dict(load, mechanism="fixed")])
+    assert not target_match("platform", ["arm"], [arm, dict(load, source="user")])
+    assert not target_match("platform", ["base"], [arm, load])
+    other = {"section": "boom", "goal": "travel", "mechanism": "pivot"}
+    assert target_match("platform", ["boom"], [other, load])
+    assert not target_match("platform", ["boom"], [other, dict(load, goal="fold")])
+
+
+def test_alternative_prefers_load_with_visible_rotation():
+    from pip_premium_chatgpt.engine.section_fit import motion_priority
+
+    a = 'studyLocal(1, "3022", 0, 0, -8, 0, 0, 0, 0)'
+    b = 'studyLocal(1, "3022", 0, 0, -16, 0, 0, 0, 0)'
+    c = 'studyLocal(1, "3022", 0, 0, -8, 40, 0, 0, 0)'
+    design = SimpleNamespace(
+        section_fits={
+            "stack": ([], {1: ([1], [a, b])}),
+            "arm": ([], {1: ([1], [a, c])}),
+        }
+    )
+    assert motion_priority({"id": "stack"}, design) == 0
+    assert motion_priority({"id": "arm"}, design) == 40

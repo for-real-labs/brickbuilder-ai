@@ -46,8 +46,13 @@ literal block by giving old text, a line containing only >>>, then replacement t
 The selected assembly is already loaded when provided. Keep its working joints.
 Record in @notes which assemblies suit the request and which joints to keep.
 Keep compatible chains intact, including their length and working connections.
-Judge the result from several angles. Change an assembly only for a specific
-need such as an explicit request, a fit problem or a missing function.
+After a verified baseline, test one promising compatible assembly from another
+example when budget permits. A working baseline is a fallback, not a reason
+to skip a measured alternative. Prioritize a suggested fit as your next batch
+before cosmetic edits. Run it separately and inspect both versions. Compare
+useful movement, stability, construction and appearance. Record the tradeoff
+in @notes. Keep the baseline if the trial fails or does not improve the build.
+Respect the request and skip incompatible ideas. Do not invent extra requirements.
 Record the identity features you need in @notes. Build a complete, recognizable
 candidate FIRST, including its focal features, distinctive proportions, finished
 tips and a deliberate color scheme. Preserve depth and expressive shaping. Avoid leaving temporary stubs.
@@ -212,11 +217,12 @@ class Workspace:
             if candidates:
                 return text + " Repair locally or restore a verified candidate."
             return text + " Prioritize a complete verified version now."
+        option = ""
         if not self.offered_alternative:
-            option = section_fit.alternative(self.design, self.code)
-            if option:
-                text += option
-                self.offered_alternative = True
+            option = section_fit.alternative(
+                self.design, self.code, validate=lambda src: review.construct(src).ready()
+            )
+            self.offered_alternative = bool(option)
         meta = record.get("study_adaptation", {})
         sections = meta.get("section_plan", {})
         retained = {
@@ -227,6 +233,7 @@ class Workspace:
             text + f" Retained/original per section: {retained}. "
             f"Added {len(meta.get('added', []))} placements. Check requested features "
             "and working connections. Retention counts are descriptive, not edit targets."
+            + option
         )
 
     def status(self):
@@ -480,7 +487,7 @@ def generate(design):
         items.append(
             say(
                 f"Turn {turn}/12. Approx. ${remaining - reserve:.2f} available before final review. "
-                "Use @tool_name lines. Finish once verified and visually satisfactory."
+                "Use @tool_name lines. Finish after verification, visual review and any affordable fit trial."
             )
         )
         try:
