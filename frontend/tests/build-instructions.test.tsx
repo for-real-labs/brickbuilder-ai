@@ -450,6 +450,12 @@ it('opens instructions from the landing footer and preserves steps, colors and d
     expect(container.querySelector('[data-testid="instructions-viewer"]')?.textContent).toBe('Step 1');
     expect(container.querySelector('.landing-model-heading')).toBeNull();
     const colors = container.querySelector<HTMLButtonElement>('.instructions-colors-toggle')!;
+    const xray = button('X-ray');
+    act(() => xray.click());
+    expect(xray.getAttribute('aria-pressed')).toBe('true');
+    expect(posthog.capture).toHaveBeenCalledWith('instructions_xray_toggled', expect.objectContaining({ enabled: true }));
+    act(() => xray.click());
+    expect(xray.getAttribute('aria-pressed')).toBe('false');
     expect(colors.textContent).toBe('Show colors');
     expect(colors.getAttribute('aria-pressed')).toBe('false');
     expect(getComputedStyle(colors).top).toBe('64px');

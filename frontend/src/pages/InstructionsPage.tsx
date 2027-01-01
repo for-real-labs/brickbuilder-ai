@@ -659,7 +659,7 @@ function UnlockedInstructionsViewer({ generationId, generation, initialStep, nav
                     highlightNewParts={!showAllColors}
                     currentStepIndex={currentStepIndex}
                     onInstructionPartHover={setPartHover}
-                    showBaseplate={true}
+                    showBaseplate={false}
                     softenEdges={false}
                     showModelControls={false}
                     />
