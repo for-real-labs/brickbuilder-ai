@@ -313,3 +313,38 @@ def test_shorter_beams_are_verified_before_being_offered():
     options = list(study_tools.compact_roots(model, graph))
     assert any("bill:" in line and "3020" in line for line in options)
     assert not list(study_tools.compact_roots(model, [{} for _ in model]))
+
+
+@geometry
+def test_rotate_attached_wings_without_rebuilding():
+    name = "medieval-dragon-31161"
+    model, digest = study_edits.base(name)
+    before = [p.line() for p in model]
+    menu = study_edits.instructions(name)
+    calls = [
+        line.split()[0]
+        for line in menu.splitlines()
+        if line.startswith("studyRotate(") and " wings," in line
+    ]
+    assert len(calls) == 2
+    start = f'editStudy("{name}","{digest}")\n'
+    draft = repair.construct(start + "\n".join(calls))
+    assert draft.ready() and draft.report["assembly"]["replay_verified"]
+    assert draft.report["mechanical_connections"]["pin"] == 32
+    assert draft.report["mechanical_connections"]["snap"] == 2
+    assert draft.report["study_adaptation"]["added"] == []
+    assert [p.line() for p in model] == before
+    changed = [
+        (a, b) for a, b in zip(model, draft.parts, strict=True) if a.line() != b.line()
+    ]
+    assert len(changed) == 186
+    assert all(a.section == "wings" and a.part == b.part for a, b in changed)
+    assert any(a.xyz[1] + 50 < b.xyz[1] for a, b in changed)
+    for invalid in [
+        'studyRotate("unknown")',
+        calls[0],
+        'studyShift("wings",0,8,0)',
+        'studyPlan("wings","replace","new wings")',
+    ]:
+        with pytest.raises(ValueError, match="rotation|rotated"):
+            repair.construct(start + calls[0] + "\n" + invalid)

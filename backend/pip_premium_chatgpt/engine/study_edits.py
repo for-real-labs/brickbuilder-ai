@@ -16,6 +16,7 @@ from . import (
     portfolio,
     premium_studies,
     reviewed_build,
+    study_poses,
     study_tools,
 )
 from .build import Draft
@@ -198,6 +199,15 @@ def describe(model):
     )
 
 
+@lru_cache(maxsize=3)
+def interfaces(name, digest):
+    model, expected = base(name)
+    if digest != expected:
+        raise ValueError("Study fingerprint mismatch")
+    graph = physical.analyze(model, planning=False)[3]
+    return graph, study_poses.options(model, graph)
+
+
 def compile_edits(commands):
     if len(commands[0]) != 3 or len(commands) > 321:
         raise ValueError("Expected study ID, ordered digest and at most 320 edits")
@@ -215,6 +225,7 @@ def compile_edits(commands):
         sections[p.section].append(i)
     plan = {}
     shifts = {}
+    rotations = {}
     label_new = "Custom assembly"
     for cmd in commands[1:]:
         match cmd:
@@ -231,6 +242,11 @@ def compile_edits(commands):
                 plan[label] = {"action": action, "reason": reason}
                 if action == "replace":
                     removed.update(sections[label])
+            case ["studyRotate", str(key)]:
+                choices = interfaces(name, digest)[1]
+                if key in rotations or key not in choices:
+                    raise ValueError("Expected a unique listed study rotation")
+                rotations[key] = choices[key]
             case ["studyShift", str(label), int(dx), int(dy), int(dz)]:
                 if (
                     label not in sections
@@ -293,8 +309,9 @@ def compile_edits(commands):
                 )
             case _:
                 raise ValueError(f"Invalid study command {str(cmd)[:130]}")
-    if not added or len(added) > 400 or len(removed) == len(model):
-        raise ValueError("Keep a connected source anchor and add 1-400 pieces")
+    study_poses.apply(model, rotations.values(), removed, shifts)
+    if (not added and not rotations) or len(added) > 400 or len(removed) == len(model):
+        raise ValueError("Keep a source anchor and rotate a joint or add 1-400 pieces")
     for label, indices in sections.items():
         if label in plan:
             entry = plan[label]
@@ -311,7 +328,7 @@ def compile_edits(commands):
     retained = [p for i, p in enumerate(model, 1) if i not in removed]
     # A recolored replacement at the old pose is still the same assembly.
     previous = Counter(replace(original[i - 1], color=16).line() for i in removed)
-    if not Counter(replace(p, color=16).line() for p in added) - previous:
+    if not rotations and not Counter(replace(p, color=16).line() for p in added) - previous:
         raise ValueError("Build new geometry, not just a color swap")
     built = retained + added
     report, _, order, _ = physical.analyze(built)
@@ -321,6 +338,7 @@ def compile_edits(commands):
         "original": len(model),
         "section_plan": plan,
         "shifts": shifts,
+        "rotations": list(rotations),
         "retained": len(retained),
         "removed": sorted(removed),
         "recolored": sum(
@@ -335,12 +353,22 @@ def compile_edits(commands):
 
 def instructions(name, prompt=""):
     model, digest = base(name)
-    graph = physical.analyze(model)[3]
+    graph, poses = interfaces(name, digest)
+    menu = sorted(poses.items(), key=lambda item: -len(item[1].moving))[:12]
+    turns = "\n".join(pose.describe(model, key) for key, pose in menu)
+    if turns:
+        turns = (
+            "For a pose change use these exact studyRotate calls. Each turns the whole "
+            "attached branch around its bearing. Pick disjoint branches once each. "
+            "Keep their parts and mounts intact. No shift or additions required. "
+            "Check tip coordinates and full assembly clearance. Skip unsuitable poses.\n"
+            + turns + "\n"
+        )
     options = "\n".join(study_tools.compact_roots(model, graph))
-    return f"""You are a LEGO designer. Output ONLY runnable compact Lua. The user's target determines the silhouette. Reuse the engineering, freely REBUILD mismatched features. Do not just add decorations to a recolored donor. Study the source image and measured interfaces. For a change of species or type replace identifying outlines, adjust proportions and negative space. For a role change keep matching contours. Before choosing geometry search in order: complete stock mechanisms, unconventional recognizable pieces, articulated or sideways mounts, curves and wedges. Plain plates bricks tiles last for necessary internal ties and exact mount lands. No brick imitation of a stocked mechanism. Check silhouette from the side as well as front.
+    return f"""You are a LEGO designer. Output ONLY runnable compact Lua. The user's target determines the silhouette. Keep engineered features that serve the request. Try a joint pose before rebuilding. Do not just add decorations to a recolored donor. Study the source image and measured interfaces. For a change of species or type replace identifying outlines, adjust proportions and negative space. For a role change keep matching contours. Before choosing geometry search in order: complete stock mechanisms, unconventional recognizable pieces, articulated or sideways mounts, curves and wedges. Plain plates bricks tiles last for necessary internal ties and exact mount lands. No brick imitation of a stocked mechanism. Check silhouette from the side as well as front.
 editStudy("{name}","{digest}") first loads the assembly.
-Then PLAN BEFORE BUILDING. studyPlan("exact section","action","reason under 90 chars") once per relevant original section. preserve = keep, adapt = reuse with changes, redesign = selectively cut/reposition, replace = DELETES THE ENTIRE named section immediately. First identify one connected donor anchor to preserve or adapt. Never replace every section. If all outlines differ keep an internal joint or carrier and rebuild around it. For other sections preserve by default. No percentage quota. Keep sound load paths and joint pairs. Be decisive where donor and target differ. Examine spans and connections before replacing. Reconnect every edge or remove the orphan. Add new pieces yourself.
-studyShift("section",dx,dy,dz) translates ALL remaining section pieces together, e.g. separate features to elongate limbs and bridge gaps using stock. World LDU deltas. Shift each once. Remember balance at feet. All added positions absolute.
+Then PLAN BEFORE BUILDING. studyPlan("exact section","action","reason under 90 chars") once per relevant original section. preserve = keep, adapt = reuse with changes, redesign = selectively cut/reposition, replace = DELETES THE ENTIRE named section immediately. First identify one connected donor anchor to preserve or adapt. Never replace every section. If all outlines differ keep an internal joint or carrier and rebuild around it. For other sections preserve by default. No percentage quota. Keep sound load paths and joint pairs. Be decisive where donor and target differ. Examine spans and connections before replacing. Reconnect every edge or remove the orphan. Add new pieces yourself if needed.
+{turns}studyShift("section",dx,dy,dz) translates ALL remaining section pieces together, e.g. separate features to elongate limbs and bridge gaps using stock. World LDU deltas. Shift each once. Remember balance at feet. All added positions absolute.
 studyColor("section name",originalColor,newColor,optionalFallbackColor) recolor all compatible pieces of the original color in the named section. Use "*" for the whole model. Original color is always before edits. You can override a broad recolor in a specific section. For a body respray use an optional fourth argument such as 0 for contrasting black trim where the desired new color is unavailable. Otherwise those pieces retain the original color.
 studyRemove(index) remove ANY ONE original piece by 1-based index. Only clear the space needed. Rebuild any gaps or exposed supports. Prefer high, wide, level surfaces and avoid obstructions.
 studyPart("partID",color,x,y,z,yaw,pitch,roll) installs an individual part. Position is the LDraw origin in the supplied study coordinates. Integer LDU. Optional angles multiples of 90, Ry(yaw)*Rx(pitch)*Rz(roll) right handed. Any ordinary Lua loops allowed. No other helpers, no external data. Use only available additions. Use section("name") before each new group of studyPart calls. Give independent moving sections distinct names matching the target.

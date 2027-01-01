@@ -29,6 +29,12 @@ def _index(name):
     return dict(index)
 
 
+def fits(number):
+    yield from fixtures().get(number, ())
+    yield from fixtures(seated=True).get(number, ())
+    yield from _index("connector_fits.json").get(number, ())
+
+
 def matches(model):
     """Find exact mounted pairs before allowing a local subassembly frame."""
     buckets = defaultdict(list)
@@ -39,11 +45,7 @@ def matches(model):
         for cell in product(*cells):
             buckets[obj.part, cell].append(i)
     for i, obj in enumerate(model):
-        for fit in (
-            *fixtures().get(obj.part, ()),
-            *fixtures(seated=True).get(obj.part, ()),
-            *_index("connector_fits.json").get(obj.part, ()),
-        ):
+        for fit in fits(obj.part):
             origin = obj.xyz + obj.matrix @ fit["offset"]
             candidates = buckets.get(
                 (fit["part"], tuple(np.rint(origin).astype(int))), ()
