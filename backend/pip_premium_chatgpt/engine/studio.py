@@ -11,6 +11,7 @@ from . import (
     parts,
     provider,
     review,
+    section_fit,
     study_edits,
     targets,
 )
@@ -303,6 +304,11 @@ class Workspace:
                 }
             )
         if tool == "extract_assembly":
+            sections = getattr(self.design, "section_fits", {})
+            if args in sections:
+                return "\n".join(
+                    f"{i} {p.line()}" for i, p in enumerate(sections[args][0][:80], 1)
+                )
             return inspect_assembly(args)
         if tool == "find_parts":
             return find_parts(args)
@@ -319,10 +325,15 @@ class Workspace:
             self.current = args
             (self.path / "working.lua").write_text(self.code)
             return self.status()
-        if tool == "edit_script":
-            self.code = edit(self.code, args)
+        if tool in ("edit_script", "fit_section"):
+            if tool == "fit_section":
+                self.code = section_fit.append(self.code, args, self.design)
+            else:
+                self.code = edit(self.code, args)
             self.current = None
             (self.path / "working.lua").write_text(self.code)
+            if tool == "fit_section":
+                return f"Appended {args}. Run and check connections before accepting."
             return "Saved, run_script required"
         if tool == "run_script":
             if args not in ("", "probe"):
@@ -362,7 +373,7 @@ class Workspace:
         ran = False
         before = self.code, self.current
         for tool, args in commands(text):
-            if ran and tool in ("edit_script", "restore"):
+            if ran and tool in ("edit_script", "restore", "fit_section"):
                 blocks.append(
                     say("Paused before the next edit. Inspect the real result first.")
                 )
@@ -372,7 +383,7 @@ class Workspace:
                 result = self.invoke(tool, args)
             except (ValueError, KeyError, IndexError, OSError) as error:
                 result = f"Error: {str(error)[:400]}"
-                if tool in ("edit_script", "restore"):
+                if tool in ("edit_script", "restore", "fit_section"):
                     self.code, self.current = before
                     (self.path / "working.lua").write_text(self.code)
                     blocks.append(
@@ -431,6 +442,7 @@ def prepare(design):
     if name:
         items = targets.original(design) + targets.edit_goals(design)
         items = study_edits.open_source(design, items, name)
+        design.sys += "\n" + section_fit.prepare(design, name)
     else:
         items = design.input()
         if design.assembly_guidance:

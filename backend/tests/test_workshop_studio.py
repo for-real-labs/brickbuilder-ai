@@ -195,3 +195,90 @@ def test_study_retention_is_descriptive(tmp_path):
     assert "not edit targets" in w.progress()
     assert "Keep compatible chains intact" in studio.TOOLS
     assert "remove the excess segments" not in studio.TOOLS
+
+
+def test_fit_measured_section_without_a_graft_key(tmp_path):
+    import numpy as np
+
+    from pip_premium_chatgpt.engine import ldraw, section_fit
+    from pip_premium_chatgpt.engine.seated_figure import rotation
+
+    base = ldraw.Instance("3022", 1, np.zeros(3), np.eye(3))
+    tile = ldraw.Instance("3070b", 4, np.array([10, -8, 10]), np.eye(3))
+    host = ldraw.Instance("3022", 0, np.array([20, 0, 0]), rotation(90))
+    model = [host, tile]
+    index = {
+        section_fit.pose(p.part, p.xyz, p.matrix): i for i, p in enumerate(model, 1)
+    }
+    d = SimpleNamespace(
+        path=tmp_path,
+        section_host=(model, index),
+        section_fits={"cap": ([base, tile], {})},
+    )
+    w = studio.Workspace(d)
+    w.invoke("edit_script", "body()")
+    w.invoke("fit_section", "cap 1:1")
+    assert 'studyLocal(1, "3070b", 4, 10, -8, 10, 0, 0, 0)' in w.code
+    assert "studyRemove" not in w.code
+    assert "3022" in w.invoke("extract_assembly", "cap")
+    for arg in ["cap 1:1", "cap 1:2", "cap 1:0", "cap 1", "unknown 1"]:
+        with pytest.raises(ValueError):
+            w.invoke("fit_section", arg)
+
+
+@geometry
+def test_section_search_finds_repeated_supports_without_forcing_inferred_features(
+    tmp_path,
+):
+    import json
+
+    from pip_premium_chatgpt.engine import features, section_fit, study_edits
+
+    d = designer.Design(
+        designer.Options(
+            "local", "a dog", workshop=True, persistent=True, retrieval="keywords"
+        )
+    )
+    d.path = tmp_path
+    d.target = [
+        {
+            "id": n,
+            "section": label,
+            "detail": label,
+            "source": "inference",
+            "priority": "optional",
+        }
+        for n, label in enumerate(["head", "paws", "tail"], 1)
+    ]
+    (tmp_path / "target.json").write_text(
+        json.dumps({"subject": "dog", "features": d.target})
+    )
+    features.refresh(d, "dog")
+    base = study_edits.select(d)
+    assert base == "medieval-dragon-31161"
+    assert all(f["source"] == "inference" for f in d.target)
+    assert not set(d.retrieval.hits).intersection({1, 2, 3})
+    assert "studyLocal" in section_fit.prepare(d, base)
+    rows = json.loads((tmp_path / "section-options.json").read_text())
+    assert sorted(
+        sum(m["add"] for m in r["anchors"].values()) for r in rows.values()
+    ) == [7, 12, 39]
+    assert sum(len(r["lessons"]) for r in rows.values()) == 4
+
+
+def test_repeat_fit_requires_the_same_support_pattern():
+    import numpy as np
+
+    from pip_premium_chatgpt.engine import ldraw, section_fit
+
+    def piece(part, x):
+        return ldraw.Instance(part, 4, np.array([x, 0, 0]), np.eye(3))
+
+    section = [piece("3022", 0), piece("3024", 20), piece("3070b", 40)]
+    body = section[:2] + [piece("3022", 100), piece("3070b", 140)]
+    index = {
+        section_fit.pose(p.part, p.xyz, p.matrix): i for i, p in enumerate(body, 1)
+    }
+    assert list(section_fit.options(section, body, index)) == [1]
+    # A non-grid offset must not silently snap to a different placement.
+    assert not section_fit.options([section[0], piece("3024", 20.5)], body, index)

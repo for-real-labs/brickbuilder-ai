@@ -81,7 +81,7 @@ def animal_source():
     return None
 
 
-def select(domain, targets, search, issues=None):
+def select(domain, targets, search, issues=None, *, inferred=False):
     """Find one subject study, then match each section independently across donors."""
     if not search:
         return {}
@@ -136,9 +136,12 @@ def select(domain, targets, search, issues=None):
         }
     choices = []
     for f in targets:
-        if f.get("source") in ("inference", "set"):
+        optional = f.get("source") == "inference"
+        if f.get("source") == "set" or (optional and not inferred):
             continue
-        hits = search.hits.get(f["id"], {})
+        # Inferred features are local suggestions only. Never spend on expanding
+        # guesses or put them in the user's requirements or review checklist.
+        hits = search.ranker.query(f) if optional else search.hits.get(f["id"], {})
         heading = terms(f["section"]) - {
             "front",
             "rear",
@@ -177,6 +180,8 @@ def select(domain, targets, search, issues=None):
                 "right",
                 "main",
             }
+            if optional and not (heading & labels):
+                continue
             anchors = (cues | set(hit["matches"])) & labels
             # The whole model's title and generic prose cannot justify a section.
             if (
@@ -190,6 +195,8 @@ def select(domain, targets, search, issues=None):
             # Prefer a related donor for comparable local matches, even when
             # a different build was chosen for its overall proportions.
             family = subject & terms(row["shape"]) if row.get("parent") else set()
+            if optional and subject & labels:
+                family = family | (subject & labels)
             score = hit["score"] + 0.12 * len(anchors) + 0.25 * len(heading & labels)
             score += min(0.4, 0.25 * len(family)) + min(0.9, 0.7 * len(repair & labels))
             if set(hit.get("parts", ())).intersection(row.get("key_parts", ())):
@@ -206,7 +213,7 @@ def select(domain, targets, search, issues=None):
             ranked.append((score, row["id"], evidence))
         if ranked:
             score, key, hit = max(ranked)
-            choices.append((f.get("priority") == "optional", -score, key, f["id"], hit))
+            choices.append((optional or f.get("priority") == "optional", -score, key, f["id"], hit))
             # A specific visual defect may justify one close alternative within
             # the existing section budget. Cover the other targets first.
             if repair:
@@ -239,7 +246,11 @@ def select(domain, targets, search, issues=None):
                 break
     picked = {}
     for _, _, key, target, hit in sorted(choices):
-        if key not in picked and len(picked) == (4 if len(targets) >= 15 else 3):
+        # An editable body already supplies its own geometry. Keep the usual
+        # shortlist budget for external sections even when the body matched.
+        outside = inferred and parent and library[key].get("parent") != parent
+        count = sum(v["parent"] != parent for v in picked.values()) if outside else len(picked)
+        if key not in picked and count >= (4 if len(targets) >= 15 else 3):
             continue
         row = library[key]
         item = picked.setdefault(
