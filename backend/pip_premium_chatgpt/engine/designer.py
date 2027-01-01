@@ -236,7 +236,6 @@ class Design:
 
         from . import figure_edits, study_edits
 
-        items = self.input()
         library = RUNS.parent / "assembly-library.json"
         if self.o.workshop:
             from .opportunities import guide
@@ -245,13 +244,14 @@ class Design:
         from .bearing_plan import reserve
 
         name = study_edits.select(self)
-        figure = not name and figure_edits.compatible(self)
-        reservation = reserve(self, name, figure)
-        if not reservation:
-            if name:
-                return study_edits.draft(self, items, name, retry=retry)
-            if figure:
-                return figure_edits.draft(self, items, retry=retry)
+        if name:
+            items = targets.original(self) + targets.edit_goals(self)
+            return study_edits.draft(self, items, name, retry=retry)
+        items = self.input()
+        figure = figure_edits.compatible(self)
+        reservation = reserve(self, None, figure)
+        if figure and not reservation:
+            return figure_edits.draft(self, items, retry=retry)
         message = getattr(self, "assembly_guidance", "")
         if message and message not in getattr(self, "sys", ""):
             self.sys = getattr(self, "sys", "") + "\n" + message

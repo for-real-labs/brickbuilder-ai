@@ -14,6 +14,9 @@ def problem_sites(built, issues):
         if 0 <= i < len(built.parts):
             part = built.parts[i]
             role = f"source {original[i]}" if i < len(original) else "addition"
+            site = meta.get("local_sites", {}).get(str(i - len(original)))
+            if site:
+                role += f" in studyLocal frame {site[0]} at {site[1:]}, world"
             sites.append(f"{i}={part.part} {role} at {part.xyz.round(2).tolist()}")
     if weak:
         sites.append(
@@ -38,7 +41,7 @@ def fit(design, items, source, kind, retry):
                 phase,
                 items,
                 context=history,
-                maximum=min(design.o.max_tokens, 26000 if kind == "study" else 24000),
+                maximum=min(design.o.max_tokens, 40000 if kind == "study" else 24000),
                 effort="low",
                 limit=design.o.cap - min(0.24, design.o.cap / 5),
             )
@@ -61,6 +64,10 @@ def fit(design, items, source, kind, retry):
                 or built.report[kind + "_adaptation"]["source"] != source
             ):
                 raise ValueError("Use the adaptation command")
+            if kind == "study":
+                from .study_edits import check_source
+
+                check_source(design.path, built.report)
             issues = built.report["errors"][:15]
             if built.ready() and status == "ok":
                 attempts.append(

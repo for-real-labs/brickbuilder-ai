@@ -21,7 +21,7 @@ DOMAINS = {
         "dog puppy pup hound beagle dachshund terrier labrador retriever husky "
         "cat kitten lion tiger leopard cheetah panther wolf fox horse pony zebra deer "
         "reindeer moose bear panda cow bull bison sheep lamb goat ram pig boar rabbit "
-        "bunny squirrel raccoon rhino rhinoceros hippo giraffe camel dinosaur lizard "
+        "bunny squirrel raccoon rhino rhinoceros hippo giraffe camel dinosaur lizard platypus otter badger iguana gecko chameleon "
         "crocodile alligator tortoise turtle salamander ferret rodent hamster hedgehog"
     ),
     "marine": "boat ship sailboat yacht submarine ferry oceanliner waterline cutter arizona battleship icebreaker tugboat tug vessel destroyer",

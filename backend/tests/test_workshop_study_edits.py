@@ -12,6 +12,7 @@ from pip_premium_chatgpt.engine import (
     repair,
     reviewed_build,
     study_edits,
+    study_map,
     study_tools,
 )
 from scripts.register_workshop_study import fingerprint, register
@@ -42,7 +43,7 @@ def test_only_use_relevant_editable_sources():
         study_edits.candidate(
             design("miner", "figure", model={"id": "reviewed-waters-edge"})
         )
-        is None
+        == "waters-edge"
     )
     for attr, value in [
         ("photos", ["photo"]),
@@ -301,7 +302,9 @@ def test_repair_sites_keep_source_ids_after_large_cut():
             "weak_links": [[0, 1, 7]],
         },
     )
+    d.report["study_adaptation"]["local_sites"] = {"0": [10, 20, 0, -40]}
     message = adaptation.problem_sites(d, [])
+    assert "frame 10 at [20, 0, -40]" in message
     assert "source 10" in message and "1=3001 addition" in message
     assert "second stud" in message
 
@@ -354,10 +357,10 @@ def test_rotate_attached_wings_without_rebuilding():
 def test_animal_keeps_original_leg_frames_and_mounts():
     name = "medieval-dragon-31161"
     model, digest = study_edits.base(name)
-    assert digest == study_tools.DRAGON_FRAME
-    assert not study_tools.animal_interfaces(model, "different revision")
-    menu = study_edits.instructions(name, "a dog")
-    assert "Keep all ankle joints" in menu
+    menu = study_edits.instructions(name, "a quadruped")
+    assert "Optional fitted extension" in menu
+    assert "studyPrune(" in menu
+    assert "Old load center in this frame" in menu
     src = f'editStudy("{name}","{digest}")\n'
     pads = []
     for i, p in enumerate(model, 1):
@@ -378,3 +381,102 @@ def test_animal_keeps_original_leg_frames_and_mounts():
     for index in [0, len(model) + 1]:
         with pytest.raises(ValueError, match="frame index"):
             repair.construct(src + f'studyLocal({index},"3070b",19,0,0,0)')
+
+
+def test_branch_map_keeps_parent_and_rejects_cycles():
+    graph = [{1, 2}, {0, 2}, {0, 1, 3}, {2, 4}, {3}]
+    assert study_map.branch(graph, 3, 4) == {4, 5}
+    assert study_map.ranges([2, 4, 7, 3, 9]) == "2..4,7,9"
+    for args in ((1, 3), (4, 3), (2, 5), (0, 1)):
+        with pytest.raises(ValueError):
+            study_map.branch(graph, *args)
+
+
+def test_selected_model_beats_photo_rig_and_subject_heuristics():
+    d = design("peacock", model={"id": "reviewed-perched-toucan"})
+    d.o.photos = ("reference.png",)
+    assert study_edits.candidate(d) == "perched-toucan"
+    d.o.prompt = "existing construction script"
+    assert study_edits.candidate(d) is None
+
+
+def test_selected_draft_uses_editor_even_with_a_motion_request(tmp_path, monkeypatch):
+    from pip_premium_chatgpt.engine import designer
+
+    d = designer.Design(designer.Options("branch", "a bird", workshop=True))
+    d.path = tmp_path
+    d.prepared = True
+    d.feature_plan = {"studies": {"model": {"id": "reviewed-perched-toucan"}}}
+    d.target = [{"primary_motion": True, "mechanism": "pivot", "section": "bill"}]
+    monkeypatch.setattr(d, "input", list)
+    monkeypatch.setattr(study_edits, "base", lambda name: ([], "test"))
+    monkeypatch.setattr(
+        study_edits, "draft", lambda d, items, name, retry: (name, "ok")
+    )
+    assert d.draft() == ("perched-toucan", "ok")
+
+
+def test_selected_source_is_required_through_revision(tmp_path):
+    from pip_premium_chatgpt.engine.paths import write_json
+
+    chosen = {"source": "assembly", "ordered_sha256": "original"}
+    write_json(tmp_path / "study-base.json", chosen)
+    valid = dict(chosen, retained_connections=2)
+    study_edits.check_source(tmp_path, {"study_adaptation": valid})
+    for meta in (
+        {},
+        dict(valid, source="other"),
+        dict(valid, ordered_sha256="stale"),
+        chosen,
+    ):
+        with pytest.raises(ValueError):
+            study_edits.check_source(tmp_path, {"study_adaptation": meta})
+
+
+def test_paired_mounts_discover_parallel_connections(monkeypatch):
+    from pip_premium_chatgpt.engine import articulated
+
+    model = [
+        SimpleNamespace(section=label)
+        for label in ("base", "base", "base", "end", "end")
+    ]
+    graph = [{1, 3}, {0, 2, 4}, {1}, {0, 4}, {1, 3}]
+    edges = [((0, 3), {"kind": "ball"}), ((1, 4), {"kind": "ball"})]
+    monkeypatch.setattr(articulated, "matches", lambda source: edges)
+    options = study_map.paired_mounts(model, graph)
+    assert len(options["end"]) == 1
+    assert "remove 4..5" in options["end"][0]
+    assert "base" not in options
+    graph[2].add(3)
+    graph[3].add(2)
+    assert not study_map.paired_mounts(model, graph)
+
+
+def test_edit_brief_distinguishes_automatic_images_from_user_constraints():
+    from pip_premium_chatgpt.engine import targets
+
+    d = SimpleNamespace(
+        target=[
+            {"source": "request", "detail": "purple roof"},
+            {"source": "photo", "detail": "round window"},
+            {"source": "subject", "detail": "snowy yard"},
+        ]
+    )
+    brief = str(targets.edit_goals(d))
+    assert "purple roof" in brief and "round window" in brief
+    assert "snowy yard" not in brief
+
+
+def test_assembly_review_does_not_require_a_search_pose():
+    from pip_premium_chatgpt.engine import refinement, targets
+
+    rows = [
+        {"id": 1, "source": "subject", "detail": "folded", "priority": "essential"},
+        {"id": 2, "source": "photo", "detail": "extended", "priority": "essential"},
+    ]
+    plan = targets.edit_targets(rows)
+    assert targets.edit_targets(plan) == plan
+    assert [row["id"] for row in plan] == [1, 2, 3, 4]
+    assert plan[0]["detail"] == "extended" and "folded" not in str(plan)
+    assert all(refinement.observed(row) for row in plan)
+    assert rows[1]["id"] == 2

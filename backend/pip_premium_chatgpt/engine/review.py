@@ -354,7 +354,10 @@ def stage(path, name, src, size=768, *, status="ok", study=None):
     (out / "design.lua").write_text(src)
     try:
         methods = []
+        from .study_edits import check_source
+
         d = construct(src, methods=methods)
+        check_source(path, d.report)
         info = dict(
             techniques=techniques.applied(methods, src),
             **d.report,
@@ -647,7 +650,10 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None,
         ]
     if review and getattr(design, "retrieval", None):
         design.retrieval.prepare(label, review)
-    ask = target_plan.checklist(design, study, set(review["focus"]) if review else None)
+    if (design.path / "study-base.json").is_file():
+        ask = target_plan.edit_goals(design)
+    else:
+        ask = target_plan.checklist(design, study, set(review["focus"]) if review else None)
     if info.get("invention") and (not design.ctx or design.o.history == "compact"):
         from . import invention
 
@@ -657,7 +663,8 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None,
         names = view_names([folder])
         ask.append(say("Inspect the actual draft in this order. " + ", ".join(names) + "."))
         ask.extend(image_block(folder / (k + ".png"), 720) for k in names)
-        ask.extend(silhouette.evidence(folder))
+        if design.o.photos or not (design.path / "study-base.json").is_file():
+            ask.extend(silhouette.evidence(folder))
         if actual := info.get("body_study"):
             joint = folder / "hood-joint.png"
             if actual.get("study", {}).get("flow") and body_study.joint_view(d.parts, joint):

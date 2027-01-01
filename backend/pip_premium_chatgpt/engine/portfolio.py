@@ -69,16 +69,15 @@ def documents():
 
 
 def animal_source():
-    """Use the registered quadruped while it remains a reviewed study with verified replay."""
-    key = "reviewed-medieval-dragon-31161"
-    row = catalog().get(key, {})
-    if (
-        row.get("kind") == "model"
-        and row.get("replay_verified")
-        and not row.get("visual_only")
-        and all(key + "-" + label in catalog() for label in ("torso", "legs"))
-    ):
-        return key
+    """When no species matches, prefer a reviewed body with a load-bearing limb assembly."""
+    library = catalog()
+    for key, row in library.items():
+        if (
+            row["kind"] == "model" and "fauna" in row["domains"]
+            and row.get("replay_verified") and not row.get("visual_only")
+            and all(key + "-" + label in library for label in ("torso", "legs"))
+        ):
+            return key
     return None
 
 
