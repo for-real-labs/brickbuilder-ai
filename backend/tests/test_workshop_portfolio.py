@@ -685,6 +685,8 @@ def test_medieval_dragon_study_reaches_the_designer(tmp_path):
         for b in content
     )
     assert f"lesson-{slug}-fan-trim" in str(content)
+    torso = design(tmp_path, "A green dragon", "torso", "armored chest shoulder bridge")
+    assert f"reviewed-{slug}-torso" in str(features.blocks(torso))
     assert features.subject("A male drake swimming on a pond") != "fauna"
     assert features.subject("A bird with a mythical drake on its crest") == "bird"
     other = design(tmp_path, "A robin with bird feet", "feet", "talons")
