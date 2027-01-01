@@ -157,6 +157,25 @@ def test_delete_patch_and_lost_neighbors(monkeypatch):
     monkeypatch.setattr(
         studio.study_edits, "interfaces", lambda *_: ([{1}, {0, 2}, {1}], [])
     )
-    meta = dict(source="x", ordered_sha256="test", original=3, removed=[2])
+    meta = {"source": "x", "ordered_sha256": "test", "original": 3, "removed": [2]}
     assert "{3: [2]}" in studio.cut_neighbors(meta, [["disconnected", 1, 2]])
     assert studio.cut_neighbors(meta, [["disconnected", 2]]) == ""
+
+
+def test_repeated_compile_failure_restores_last_good_script(tmp_path, monkeypatch):
+    def stage(path, key, code):
+        (path / key).mkdir()
+        (path / key / "design.lua").write_text(code)
+        if code == "complete()":
+            return None, {"valid": True, "exportable": True}
+        return None, {"valid": False, "errors": [["compile", "Bad transform"]]}
+
+    monkeypatch.setattr(studio.review, "stage", stage)
+    w = studio.Workspace(SimpleNamespace(path=tmp_path))
+    for turn, code in enumerate(("complete()", "bad()", "retry()"), 1):
+        blocks = w.batch(f"@edit_script\n{code}\n@run_script", turn)
+    assert "Automatically restored v1" in str(blocks)
+    assert w.current == "v1" and w.code == "complete()"
+    assert w.invoke("read_script", "v3") == "retry()"
+    assert w.candidates() == ["v1"]
+    assert w.recoveries == [{"turn": 3, "failed": "v3", "restored": "v1"}]

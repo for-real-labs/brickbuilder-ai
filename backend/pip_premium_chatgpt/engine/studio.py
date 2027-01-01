@@ -170,6 +170,33 @@ class Workspace:
         self.seen = set()
         self.probes = set()
         self.saved = {}
+        self.checkpoint = None
+        self.last_error = None
+        self.recoveries = []
+
+    def recover(self, turn):
+        """Return to the last good branch after the same compile error twice."""
+        key = self.current
+        if not key or key in self.probes:
+            return
+        if self.verified(key):
+            self.checkpoint = key
+            self.last_error = None
+            return
+        errors = self.records[key].get("errors") or []
+        failure = errors[0] if errors and errors[0][0] == "compile" else None
+        repeat = failure and failure == self.last_error
+        self.last_error = failure
+        if not repeat or not self.checkpoint:
+            return
+        self.invoke("restore", self.checkpoint)
+        self.last_error = None
+        self.recoveries.append({"turn": turn, "failed": key, "restored": self.current})
+        return (
+            f"Repeated compile failure. Automatically restored {self.current}. "
+            f"Failed script {key} is archived. Read the restored script, then try a "
+            "different, smaller change or finish if already complete."
+        )
 
     def verified(self, key):
         return key in self.records and review.eligible(self.records[key])
@@ -392,6 +419,10 @@ class Workspace:
             and not self.finished
         ):
             blocks.extend(self.inspect("rear side"))
+        if ran and not self.finished:
+            message = self.recover(turn)
+            if message:
+                blocks.append(say(message))
         blocks.append(say(self.progress()))
         return blocks
 
@@ -485,6 +516,7 @@ def generate(design):
         {
             "requested": workspace.finished,
             "probes": sorted(workspace.probes),
+            "recoveries": workspace.recoveries,
             "verified": valid,
             "selected": chosen,
             "turns": len(history) // 2,
