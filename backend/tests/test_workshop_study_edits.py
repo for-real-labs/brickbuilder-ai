@@ -348,3 +348,33 @@ def test_rotate_attached_wings_without_rebuilding():
     ]:
         with pytest.raises(ValueError, match="rotation|rotated"):
             repair.construct(start + calls[0] + "\n" + invalid)
+
+
+@geometry
+def test_animal_keeps_original_leg_frames_and_mounts():
+    name = "medieval-dragon-31161"
+    model, digest = study_edits.base(name)
+    assert digest == study_tools.DRAGON_FRAME
+    assert not study_tools.animal_interfaces(model, "different revision")
+    menu = study_edits.instructions(name, "a dog")
+    assert "Keep all ankle joints" in menu
+    src = f'editStudy("{name}","{digest}")\n'
+    pads = []
+    for i, p in enumerate(model, 1):
+        if p.section == "legs" and p.part in ("53451", "23443", "15712"):
+            src += f"studyRemove({i})\n"
+            if p.part == "15712":
+                pads.append(p)
+                src += f'studyLocal({i},"3070b",19,0,0,0)\n'
+    draft = repair.construct(src)
+    assert draft.ready() and draft.report["assembly"]["replay_verified"]
+    meta = draft.report["study_adaptation"]
+    assert meta["retained_by_section"]["torso"] == 115
+    assert meta["retained_by_section"]["legs"] == 185
+    assert len(pads) == 12
+    for old, new in zip(pads, draft.parts[-12:], strict=True):
+        assert new.part == "3070b" and new.color == 19
+        assert (old.matrix == new.matrix).all() and (old.xyz == new.xyz).all()
+    for index in [0, len(model) + 1]:
+        with pytest.raises(ValueError, match="frame index"):
+            repair.construct(src + f'studyLocal({index},"3070b",19,0,0,0)')

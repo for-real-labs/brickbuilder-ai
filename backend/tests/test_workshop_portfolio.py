@@ -643,3 +643,24 @@ def test_medieval_dragon_study_reaches_the_designer(tmp_path):
     assert features.subject("A bird with a mythical drake on its crest") == "bird"
     other = design(tmp_path, "A robin with bird feet", "feet", "talons")
     assert slug not in str(features.blocks(other) + techniques.suggestions(other))
+
+
+@pytest.mark.parametrize("prompt", ["a dog", "grey wolf", "tabby cat", "German shepherd", "a horse"])
+def test_animal_uses_reviewed_body_despite_species_miss(tmp_path, prompt):
+    from pip_premium_chatgpt.engine import study_edits
+
+    d = design(tmp_path, prompt, "front paws", "small soft pads")
+    d.target.append(dict(d.target[0], id=2, section="torso", detail="brown"))
+    d.retrieval.hits.clear()
+    features.refresh(d, prompt)
+    plan = d.feature_plan["studies"]
+    assert plan["model"]["id"] == "reviewed-medieval-dragon-31161"
+    assert {s["id"].rsplit("-", 1)[-1] for s in plan["sections"]} == {"legs", "torso"}
+    assert study_edits.candidate(d) == "medieval-dragon-31161"
+    d.o.photos = ("animal.png",)
+    assert study_edits.candidate(d) == "medieval-dragon-31161"
+
+
+@pytest.mark.parametrize("prompt", ["hot dog", "dog house", "a truck with a dog", "a toucan"])
+def test_animal_assembly_stays_with_its_subject(prompt):
+    assert features.subject(prompt) != "fauna"

@@ -65,7 +65,7 @@ def candidate(design):
         not plan
         or not design.o.workshop
         or design.o.strategy != "G"
-        or getattr(design.o, "photos", ())
+        or (getattr(design.o, "photos", ()) and plan.get("domain") != "fauna")
     ):
         return None
     text = design.o.prompt.lower()
@@ -80,6 +80,10 @@ def candidate(design):
             return name
     domain = plan.get("domain")
     studies = plan.get("studies", {})
+    if domain == "fauna":
+        selected = (studies.get("model") or {}).get("id") or portfolio.animal_source()
+        if selected and available.get(selected.removeprefix("reviewed-")) == domain:
+            return selected.removeprefix("reviewed-")
     parents = Counter(row.get("parent") for row in studies.get("sections", []))
     for family, patterns in premium_studies.SUBJECTS.items():
         for name, pattern in patterns.items():
@@ -294,7 +298,17 @@ def compile_edits(commands):
                 if not 1 <= i <= len(model):
                     raise ValueError("Invalid cover index")
                 removed.add(i)
-            case ["studyPart", str(n), int(c), int(x), int(y), int(z), *turns]:
+            case ["studyPart", *args] | ["studyLocal", *args]:
+                anchor = None
+                if cmd[0] == "studyLocal":
+                    if not args or type(args[0]) != int or not 1 <= args[0] <= len(original):
+                        raise ValueError("Expected original study frame index")
+                    anchor = original[args.pop(0) - 1]
+                match args:
+                    case [str(n), int(c), int(x), int(y), int(z), *turns]:
+                        pass
+                    case _:
+                        raise ValueError("Expected part, color and XYZ coordinates")
                 if len(turns) > 3 or any(type(t) != int or t % 90 for t in turns):
                     raise ValueError("Expected quarter turns")
                 if n not in parts.APPROVED or c not in parts.colors(n) or c in (16, 24):
@@ -302,11 +316,11 @@ def compile_edits(commands):
                 mat = np.eye(3)
                 for angle, axis in zip(turns, (1, 0, 2), strict=False):
                     mat = mat @ rotation(angle, axis).round()
-                added.append(
-                    ldraw.Instance(
-                        n, c, np.array([x, y, z], float), mat, label_new
-                    )
-                )
+                xyz = np.array([x, y, z], float)
+                if anchor is not None:
+                    xyz = anchor.xyz + anchor.matrix @ xyz
+                    mat = anchor.matrix @ mat
+                added.append(ldraw.Instance(n, c, xyz, mat, label_new))
             case _:
                 raise ValueError(f"Invalid study command {str(cmd)[:130]}")
     study_poses.apply(model, rotations.values(), removed, shifts)
@@ -347,6 +361,9 @@ def compile_edits(commands):
         ),
         "added": [[p.part, p.color] for p in added],
     }
+    meta["retained_by_section"] = {
+        label: len(set(indices) - removed) for label, indices in sections.items()
+    }
     report["study_adaptation"] = meta
     return Draft(built, report, order, [], report, built)
 
@@ -365,12 +382,15 @@ def instructions(name, prompt=""):
             + turns + "\n"
         )
     options = "\n".join(study_tools.compact_roots(model, graph))
+    guidance = study_tools.animal_interfaces(model, digest)
     return f"""You are a LEGO designer. Output ONLY runnable compact Lua. The user's target determines the silhouette. Keep engineered features that serve the request. Try a joint pose before rebuilding. Do not just add decorations to a recolored donor. Study the source image and measured interfaces. For a change of species or type replace identifying outlines, adjust proportions and negative space. For a role change keep matching contours. Before choosing geometry search in order: complete stock mechanisms, unconventional recognizable pieces, articulated or sideways mounts, curves and wedges. Plain plates bricks tiles last for necessary internal ties and exact mount lands. No brick imitation of a stocked mechanism. Check silhouette from the side as well as front.
 editStudy("{name}","{digest}") first loads the assembly.
+{guidance}
 Then PLAN BEFORE BUILDING. studyPlan("exact section","action","reason under 90 chars") once per relevant original section. preserve = keep, adapt = reuse with changes, redesign = selectively cut/reposition, replace = DELETES THE ENTIRE named section immediately. First identify one connected donor anchor to preserve or adapt. Never replace every section. If all outlines differ keep an internal joint or carrier and rebuild around it. For other sections preserve by default. No percentage quota. Keep sound load paths and joint pairs. Be decisive where donor and target differ. Examine spans and connections before replacing. Reconnect every edge or remove the orphan. Add new pieces yourself if needed.
-{turns}studyShift("section",dx,dy,dz) translates ALL remaining section pieces together, e.g. separate features to elongate limbs and bridge gaps using stock. World LDU deltas. Shift each once. Remember balance at feet. All added positions absolute.
+{turns}studyShift("section",dx,dy,dz) translates ALL remaining section pieces together, e.g. separate features to elongate limbs and bridge gaps using stock. World LDU deltas. Shift each once. Remember balance at feet. studyPart positions are absolute.
 studyColor("section name",originalColor,newColor,optionalFallbackColor) recolor all compatible pieces of the original color in the named section. Use "*" for the whole model. Original color is always before edits. You can override a broad recolor in a specific section. For a body respray use an optional fourth argument such as 0 for contrasting black trim where the desired new color is unavailable. Otherwise those pieces retain the original color.
 studyRemove(index) remove ANY ONE original piece by 1-based index. Only clear the space needed. Rebuild any gaps or exposed supports. Prefer high, wide, level surfaces and avoid obstructions.
+studyLocal(originalIndex,"partID",color,x,y,z,yaw,pitch,roll) works like studyPart in the original piece's coordinate frame, even after removing it. (0,0,0) with no angles inherits its exact mounted position and orientation.
 studyPart("partID",color,x,y,z,yaw,pitch,roll) installs an individual part. Position is the LDraw origin in the supplied study coordinates. Integer LDU. Optional angles multiples of 90, Ry(yaw)*Rx(pitch)*Rz(roll) right handed. Any ordinary Lua loops allowed. No other helpers, no external data. Use only available additions. Use section("name") before each new group of studyPart calls. Give independent moving sections distinct names matching the target.
 Stud spacing=20, plate=8, brick=24. X across, +Z toward front, Y DOWN (higher = more negative). At yaw zero use EXACT measured xz footprint below. Yaw 90 swaps width/depth. Center rectangular pieces over the supporting studs. Position Y = supporting surface Y minus part's high y value. New top surface = Y + low y. Curved slopes may have origin at the BOTTOM. Tile tops and curved roofs lack studs. 15068 rises toward +Z; 87087 has a side stud pointing -Z at y=10. Make sure nothing overlaps. Start with a straightforward feasible construction and respond to physical checks. Use enough pieces for the correct contour. 320 calls max, up to 400 added pieces. Black 0, blue 1, green 2, red 4, yellow 14, white 15, tan 19, orange 25, brown 70, light grey 71, dark grey 72, dark blue 272.
 Existing sections and color counts for {name} ({len(model)} pieces):
@@ -401,7 +421,7 @@ def draft(design, items, name, retry=False):
         *items,
         provider.image_block(image, 640),
         provider.say(
-            "This last image is the unmodified source. Transform the construction using the study commands, starting with editStudy and studyPlan. Identify what shape needs replacing and which mechanisms fit first. Other examples are reference only. Use the exact source and digest shown in the system. Request: "
+            "This last image is the unmodified source. Transform the construction using the study commands, starting with editStudy and studyPlan. Preserve and adapt the closest existing assemblies first. Design new parts only where the target needs them. Other examples are reference only. Use the exact source and digest shown in the system. Request: "
             + design.o.prompt
         ),
     ]

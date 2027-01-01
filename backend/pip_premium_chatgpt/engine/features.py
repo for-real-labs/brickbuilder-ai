@@ -16,7 +16,14 @@ DOMAINS = {
     "bird": "bird owl dove parrot pelican toucan beak plumage partridge pigeon peacock pheasant feather peafowl robin heron macaw quail",
     "insect": "butterfly insect bug moth beetle ladybug dragonfly",
     "rail": "train locomotive railway",
-    "fauna": "animal elephant mammal trunk tusk dragon bat wyvern",
+    "fauna": (
+        "animal elephant mammal trunk tusk dragon bat wyvern quadruped canine feline "
+        "dog puppy pup hound beagle dachshund terrier labrador retriever husky "
+        "cat kitten lion tiger leopard cheetah panther wolf fox horse pony zebra deer "
+        "reindeer moose bear panda cow bull bison sheep lamb goat ram pig boar rabbit "
+        "bunny squirrel raccoon rhino rhinoceros hippo giraffe camel dinosaur lizard "
+        "crocodile alligator tortoise turtle salamander ferret rodent hamster hedgehog"
+    ),
     "marine": "boat ship sailboat yacht submarine ferry oceanliner waterline cutter arizona battleship icebreaker tugboat tug vessel destroyer",
     "bridge": "bridge suspension viaduct pylon",
     "figure": (
@@ -65,6 +72,12 @@ RECIPES = {
 
 def subject(text):
     words = tokens(text)
+    if "dog" in words and re.search(r"\bhot[ -]dogs?\b", text, re.IGNORECASE):
+        words = words - {"dog"}
+    if {"dog", "house"} <= words and re.search(r"\bdog[ -]house\b", text, re.IGNORECASE):
+        return "architecture"
+    if re.search(r"\bgerman shepherds?\b", text, re.IGNORECASE):
+        words = words | {"dog"}
     if "beetle" in words and words & {"volkswagen", "vw", "car"}:
         return "car"
     if "trunk" in words and words & {"tree", "pine", "maple", "fir", "spruce", "palm", "sakura", "conifer"}:

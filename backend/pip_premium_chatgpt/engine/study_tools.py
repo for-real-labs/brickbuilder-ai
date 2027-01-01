@@ -278,3 +278,26 @@ def compact_roots(model, graph):
                 + ", ".join(rows)
                 + ". Design a new outer contour from scratch on the exposed end. Do not restore the old extension."
             )
+
+
+# Measured interfaces of the reviewed 31161 build. Never apply placement
+# numbers to a different revision, even when the catalog name is unchanged.
+DRAGON_FRAME = "9b0687b8f04db5333843166d4a22a3c7416a36762bc7fbe6549c6cf6dcf82fea"
+
+
+def animal_interfaces(model, digest):
+    if digest != DRAGON_FRAME:
+        return ""
+
+    def indices(section, numbers):
+        return ",".join(
+            str(i)
+            for i, piece in enumerate(model, 1)
+            if piece.section == section and piece.part in numbers
+        )
+
+    return f"""Start with the working animal assemblies. For a four-legged animal preserve the torso, shoulder beam and hip pins. Adapt the existing legs, including ankles. Change the coat with studyColor before changing geometry. For example, greens 2,10,28,288 can become brown 70 with fallback 484, belly 27 can become tan 19. Match the requested markings. Use new construction only for missing or incompatible anatomy.
+Measured interfaces on this exact source, use only those relevant to the requested animal:
+* Wingless: studyPlan wings replace removes both wings cleanly. Keep torso intact. Section tail includes load-bearing BACK plates. Keep that section, shorten only the tip. Removing 432 through 445 and 451,452 keeps the root and two segments. For a longer tail remove just 440 through 445. For smooth coats remove raised spikes {indices("tail", {"22388"})},{indices("neck", {"22388"})},{indices("legs", {"22388"})}.
+* Paws: adapt legs. Remove claw tips AND bars {indices("legs", {"53451", "23443"})}. Replace each toe clip in {{{indices("legs", {"15712"})}}} via studyRemove(i) then studyLocal(i,"3070b",19,0,0,0) for a flat tan pad. Round tiles here cannot stand flat. Keep all ankle joints.
+* Head: adapt face. Keep ball, socket and plate 286..288. For a different skull clear 289..307,675..679,686..711 ONLY. Use studyLocal(288,...) throughout the tilted head. In this frame forward is -Z, up -Y, studs at odd tens. A tested mounting surface uses 4032a at (0,-8,-20,180 yaw), 3020 at (0,8,-20,90 yaw), 3022 at (0,0,-40), 3023b at (0,-8,-50), then 3020 at (0,-16,-20,90 yaw). This leaves a 2x4 stud deck at y=-16, x=±10, z=-50,-30,-10,10. Shape the new head, ears, eyes and muzzle to the request. Keep the neck behind it clear. Check every new connection."""

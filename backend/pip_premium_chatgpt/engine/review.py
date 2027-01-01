@@ -764,6 +764,16 @@ def revise(design, src, d, info, folder, index=1, *, rejected=None, review=None,
                 + str(problems)[:450]
             )
     if info.get("study_adaptation"):
+        retained = info["study_adaptation"].get("retained_by_section")
+        if retained:
+            ask.append(
+                say(
+                    "Original pieces retained by section: "
+                    + json.dumps(retained)
+                    + ". Work from these assemblies. Preserve the original joints and "
+                    "supports. Prefer local changes to coverings, extremities and color."
+                )
+            )
         ask.extend(source_comparison(folder))
     ask.append(
         say(

@@ -68,6 +68,20 @@ def documents():
             )
 
 
+def animal_source():
+    """Use the registered quadruped while it remains a reviewed study with verified replay."""
+    key = "reviewed-medieval-dragon-31161"
+    row = catalog().get(key, {})
+    if (
+        row.get("kind") == "model"
+        and row.get("replay_verified")
+        and not row.get("visual_only")
+        and all(key + "-" + label in catalog() for label in ("torso", "legs"))
+    ):
+        return key
+    return None
+
+
 def select(domain, targets, search, issues=None):
     """Find one subject study, then match each section independently across donors."""
     if not search:
@@ -112,6 +126,15 @@ def select(domain, targets, search, issues=None):
     if bodies:
         _, parent, hit = max(bodies)
         result["model"] = {"id": parent, "title": library[parent]["feature"], "search": hit}
+    # A species-name miss should not cost a four-legged animal its chassis.
+    animal = animal_source() if domain == "fauna" else None
+    if animal and not parent:
+        parent = animal
+        result["model"] = {
+            "id": parent,
+            "title": library[parent]["feature"],
+            "search": {"basis": "reviewed animal assembly"},
+        }
     choices = []
     for f in targets:
         if f.get("source") in ("inference", "set"):
@@ -199,6 +222,22 @@ def select(domain, targets, search, issues=None):
                             (2, -alt_score, alt, f["id"], dict(evidence, alternative_to=key))
                         )
                         break
+    if animal and parent == animal and not issues:
+        for section, terms_for_section in (
+            ("torso", {"torso", "chest", "body", "belly", "back", "shoulder"}),
+            ("legs", {"leg", "legs", "paw", "paws", "feet", "limb", "limbs"}),
+        ):
+            key = animal + "-" + section
+            for target in targets:
+                if target.get("source") in ("set", "inference"):
+                    continue
+                if not terms(target["section"]) & terms_for_section:
+                    continue
+                # Use the measured part of the parent even if search ranked
+                # an unrelated fragment higher for this particular noun.
+                hit = search.hits.get(target["id"], {}).get(document(library[key]))
+                choices.append((-1, 0, key, target["id"], hit or {"basis": "assembly"}))
+                break
     picked = {}
     for _, _, key, target, hit in sorted(choices):
         if key not in picked and len(picked) == (4 if len(targets) >= 15 else 3):
@@ -215,7 +254,8 @@ def select(domain, targets, search, issues=None):
                 "search": hit,
             },
         )
-        item["targets"].append(target)
+        if target not in item["targets"]:
+            item["targets"].append(target)
     if picked:
         result["sections"] = list(picked.values())
     return result
