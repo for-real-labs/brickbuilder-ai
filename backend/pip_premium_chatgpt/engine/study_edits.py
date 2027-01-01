@@ -24,7 +24,8 @@ from .seated_figure import rotation
 
 
 def sources():
-    result = {name: "car" for name in premium_studies.CARS}
+    """Eligible donors for new construction and mechanical fitting."""
+    result = {}
     for key, row in portfolio.catalog().items():
         if (
             key.startswith("reviewed-")
@@ -36,6 +37,11 @@ def sources():
         ):
             result[key.removeprefix("reviewed-")] = row["domains"][0]
     return result
+
+
+def replayable(name):
+    """Keep saved car programs executable without proposing them as new donors."""
+    return name in premium_studies.CARS or name in sources()
 
 
 def select(design):
@@ -94,24 +100,12 @@ def candidate(design):
         name = key.removeprefix("reviewed-")
         if available.get(name) == domain:
             return name
-    if domain == "car" and hasattr(design, "path"):
-        manifest = design.path / "body-study/coupe-example.json"
-        if manifest.exists():
-            source = json.loads(manifest.read_text()).get("source")
-            return next(
-                (
-                    key
-                    for key in premium_studies.CARS
-                    if source == f"examples/{key}.lua"
-                ),
-                None,
-            )
     return None
 
 
 @lru_cache(maxsize=3)
 def base(name):
-    if name not in sources():
+    if not replayable(name):
         raise ValueError("Expected verified Premium source")
     if name in premium_studies.CARS:
         original = premium_studies.construct(premium_studies.program(name, ""))
@@ -208,7 +202,7 @@ def compile_edits(commands):
     if len(commands[0]) != 3 or len(commands) > 321:
         raise ValueError("Expected study ID, ordered digest and at most 320 edits")
     _, name, digest = commands[0]
-    if not isinstance(name, str) or name not in sources():
+    if not isinstance(name, str) or not replayable(name):
         raise ValueError("Invalid source")
     original, expected = base(name)
     if digest != expected:

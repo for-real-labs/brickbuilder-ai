@@ -8,10 +8,6 @@ from zipfile import ZipFile
 import pytest
 from PIL import Image
 
-from pip_agent import examples, vehicle_models
-from pip_agent.examples.full_vehicle import BRACED_SIAN, EXAMPLES
-from pip_agent.helpers import HELPERS
-from pip_agent.recipes import CATALOG
 from pip_premium_chatgpt.engine import (
     build,
     designer,
@@ -21,14 +17,12 @@ from pip_premium_chatgpt.engine import (
     notes,
     physical,
     portfolio,
-    references,
     sandbox,
     search_catalog,
     techniques,
 )
 from pip_premium_chatgpt.engine import catalog as stock
 from pip_premium_chatgpt.engine.paths import LIB, REF, write_json
-from scripts.build_pip_portfolio import slug
 from scripts.register_workshop_study import fingerprint, register
 
 HAS_LIBRARY = pytest.mark.skipif(not (LIB / "parts/3001.dat").is_file(), reason="Needs LDraw")
@@ -45,31 +39,18 @@ def design(tmp_path, subject, heading, detail):
     return d
 
 
-def test_retired_wing_recipe_and_its_sections_are_absent():
-    assert "recipe-swept-wings" not in techniques.choices()
-    assert not any(key.startswith("worked-paired-wing-beam") for key in portfolio.catalog())
-    with ZipFile(REF / "portfolio/standard.zip") as book:
-        assert not any(name.startswith("worked-paired-wing-beam") for name in book.namelist())
-
-
-def test_standard_registries_are_complete_and_independently_retrievable():
+def test_premium_only_searches_reviewed_portfolio_entries():
     catalog = portfolio.catalog()
-    assert {(v["helper"], v["style"]) for v in catalog.values() if v["kind"] == "style"} == {
-        (k, style) for k, h in HELPERS.items() for style in h.styles
+    assert not (REF / "portfolio/standard.zip").exists()
+    assert {row["kind"] for row in catalog.values()} == {"model", "section", "lesson"}
+    assert {row["book"] for row in catalog.values()} == {
+        brief.with_suffix(".zip").name for brief in (REF / "portfolio").glob("reviewed-*.json")
     }
-    assert {k for k, v in catalog.items() if v["kind"] == "recipe"} == {
-        "recipe-" + slug(k.removesuffix(" recipe")) for k in CATALOG
-    }
-    for v in (*EXAMPLES, BRACED_SIAN):
-        donor = catalog["car-" + v.set_id]
-        assert donor["source_count"] == v.pieces
-        if donor["count"] != v.pieces:
-            assert "Brickwith adaptation" in donor["how"]
-    for starter in vehicle_models.MODELS:
-        assert catalog["ship-" + starter.id]["count"] == starter.piece_count
-    for entry in examples.entries():
-        assert catalog["sample-" + slug(entry.id)]["count"] == entry.parts
+    assert not any(key.startswith(("recipe-", "worked-", "style-")) for key in techniques.choices())
     rows = search_catalog.registered_records()
+    assert {r.id for r in rows if r.kind != "technique"} == {
+        portfolio.document(row) for row in catalog.values() if row["kind"] in ("model", "section")
+    }
     assert len(rows) == len({r.id for r in rows})
     ranker = hybrid.Ranker(rows)
     choices = techniques.choices()
@@ -77,19 +58,31 @@ def test_standard_registries_are_complete_and_independently_retrievable():
     for key, row in catalog.items():
         assert row["author"] and row["license"] and row["source"] and row["how"].strip()
         hit = ranker.query({"section": row["feature"], "detail": row["shape"]})
-        if row["kind"] in ("style", "recipe", "lesson"):
+        if row["kind"] == "lesson":
             item = choices[key]
             assert item["advisory"] and key not in techniques.library()
             found = hybrid.methods(hit, choices, set(item["mounts"]), {}, {})
             if key not in {v["id"] for v in found}:
                 misses.append(key)
-            if row["kind"] in ("recipe", "lesson"):
-                assert row["studies"] and all(
-                    catalog[j].get("count") or catalog[j].get("source_count") for j in row["studies"]
-                )
+            assert row["studies"] and all(
+                catalog[j].get("count") or catalog[j].get("source_count") for j in row["studies"]
+            )
         else:
             assert portfolio.document(row) in hit
     assert not misses
+
+
+def test_old_car_and_set_examples_do_not_enter_generation(tmp_path):
+    from pip_premium_chatgpt.engine import opportunities, premium_studies, study_edits
+
+    d = design(tmp_path, "Ford Mustang 2020", "hood", "hinge and raised wings")
+    assert not d.refs and not d.sets
+    assert not premium_studies.evidence(d)
+    assert study_edits.candidate(d) is None
+    donors = {row["key"].split(":")[0] for row in opportunities.catalog()}
+    assert donors and donors <= study_edits.sources().keys()
+    assert not donors.intersection(premium_studies.CARS)
+    assert all("reviewed-" + name in portfolio.catalog() for name in study_edits.sources())
 
 
 def test_all_searchable_studies_use_the_canonical_brickwith_inventory():
@@ -106,14 +99,6 @@ def test_all_searchable_studies_use_the_canonical_brickwith_inventory():
             counts[number] += 1
         return counts
 
-    for row in references.index():
-        data = references.inspect_assembly(row["id"])
-        counts = check(row["id"], data["placements"])
-        assert sum(counts.values()) == data["parts"] == row["parts"] > 0
-        if "inventory" in row:
-            assert counts == row["inventory"] == data["inventory"]
-        assert all(0 <= s[0] < row["parts"] for s in data["studs_index_xyz_normal"])
-
     for path in (REF / "portfolio").glob("*.zip"):
         with ZipFile(path) as book:
             for key, row in json.loads(book.read("index.json")).items():
@@ -129,7 +114,7 @@ def test_archive_images_and_subassemblies_refer_to_real_placements():
         with ZipFile(path) as book:
             rows = json.loads(book.read("index.json"))
             for key, row in rows.items():
-                if row["kind"] in ("recipe", "lesson"):
+                if row["kind"] == "lesson":
                     continue
                 if row.get("visual_only"):
                     assert row["source_count"] > 0 and key + ".json" not in book.namelist()
@@ -191,27 +176,6 @@ def test_archive_images_and_subassemblies_refer_to_real_placements():
             "reviewed-ring-necked-pheasant-tail",
             "trailing-tail",
         ),
-        (
-            "floatplane",
-            "high wing",
-            "tied to the cabin above the floats",
-            "worked-high-wing",
-            "recipe-light-aircraft",
-        ),
-        (
-            "seaplane",
-            "radial motor",
-            "propeller hub",
-            "worked-radial-motor",
-            "recipe-light-aircraft",
-        ),
-        (
-            "suspension bridge",
-            "vertical hangers",
-            "connect main cable and roadway",
-            "worked-deck-hanger",
-            "recipe-pinned-hanger",
-        ),
     ],
 )
 def test_sections_and_techniques_reach_designer_and_notes(
@@ -243,22 +207,22 @@ def test_generic_and_wrong_family_matches_cannot_take_over(tmp_path):
 
 
 def test_review_can_find_a_different_study_and_preserve_its_reason(tmp_path):
-    d = design(tmp_path, "seaplane", "powerplant", "radial motor")
+    d = design(tmp_path, "dragon", "wings", "raised")
     techniques.suggestions(d)
     review = {
         "focus": [1],
         "checks": [
             {
                 "id": 1,
-                "observed": "Missing floats",
-                "action": "Fit the pontoons directly beneath the cabin",
+                "observed": "Missing lower jaw and teeth",
+                "action": "Fit the jaw pivot and teeth to the face",
             }
         ],
     }
     techniques.suggestions(d, review=review, phase="vision-1")
     record = notes.describe(tmp_path)
-    assert "worked-radial-motor" in str(record["construction_studies"])
-    assert "worked-pontoons" in str(record["revision_studies"]["vision-1"])
+    assert "reviewed-medieval-dragon-31161-wings" in str(record["construction_studies"])
+    assert "reviewed-medieval-dragon-31161-face" in str(record["revision_studies"]["vision-1"])
 
 
 def test_executed_methods_are_reported_by_the_real_sandbox():
@@ -277,24 +241,6 @@ def test_executed_methods_are_reported_by_the_real_sandbox():
         "branch-canopy",
     }
     assert "slender-canopy" not in methods
-
-
-@HAS_LIBRARY
-def test_lua_fixtures_round_trip_exact_geometry():
-    checked = 0
-    with ZipFile(REF / "portfolio/standard.zip") as book:
-        for key, row in json.loads(book.read("index.json")).items():
-            if not row.get("lua"):
-                continue
-            data = json.loads(book.read(key + ".json"))
-            expected = []
-            for line in data["placements"]:
-                color, pos, rot, part = ldraw.read1(line)
-                expected.append(ldraw.Instance(part[:-4], color, pos - [10, 0, 10], rot).line())
-            actual, _ = build.Plan(sandbox.interpret("\n".join(row["lua"]))).compile()
-            assert Counter(p.line() for p in actual) == Counter(expected), key
-            checked += 1
-    assert checked >= 76
 
 
 @HAS_LIBRARY
@@ -396,16 +342,15 @@ def test_all_learned_part_ids_come_from_their_supporting_section():
 
 def test_specialized_openings_stay_with_their_host_and_context_is_not_a_section(tmp_path):
     for key, scope in [
-        ("style-door-car-tall", "car"),
-        ("style-window-plane", "flight"),
-        ("style-door-train", "rail"),
+        ("lesson-display-peacock-floral-eyespot", "bird"),
+        ("lesson-medieval-dragon-31161-fan-trim", "fauna"),
     ]:
         row = techniques.choices()[key]
         assert not hybrid.compatible(row, {"study-architecture"}, {})
         assert hybrid.compatible(row, {"study-" + scope}, {})
     d = design(tmp_path, "lakehouse", "front door", "tall glazed door below a shallow roof")
     offered = str(techniques.suggestions(d))
-    assert "style-door-car" not in offered and "style-window-plane" not in offered
+    assert "lesson-display-peacock" not in offered and "lesson-medieval-dragon" not in offered
     assert "roof" not in d.feature_plan["studies"]["sections"][0]["id"]
     other = design(
         tmp_path / "other", "glass mountain cabin", "conifers", "Fir trees behind the roof"

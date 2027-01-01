@@ -6,8 +6,8 @@ import re
 from . import portfolio
 from . import provider as api
 from .catalog import tokens
-from .paths import REF, write_json
-from .references import index, inspect_assembly, keywords
+from .paths import write_json
+from .references import keywords
 
 DOMAINS = {
     "architecture": "carport lakehouse cabin cottage house building lodge chalet architecture dwelling hotel church skyscraper gable castle mansion garage tower",
@@ -201,7 +201,7 @@ def plan_domain(text, features):
     return ""
 
 
-def choose_features(text, features, limit=6, *, search=None):
+def choose_features(text, features):
     family = plan_domain(text, features)
     matches = []
     for f in features:
@@ -213,43 +213,10 @@ def choose_features(text, features, limit=6, *, search=None):
             if (local == "architecture" or (k == "woodland" and primary & PLANTS))
             and ((primary | (detail if k == "lattice" else set())) & tokens(terms))
         ]
-        hits = search.hits.get(f["id"], {}) if search else {}
-        scores = []
-        for r in index():
-            hit = hits.get("catalog:" + r["id"], {})
-            score = relevant(r, local, primary, detail, hit)
-            if not score and "level" in hit:
-                score = relevant(r, local, set(hit["matches"]), detail, hit)
-            if score > 0:
-                scores.append((round(score + 8 * hit.get("score", 0), 4), r))
-        scores.sort(key=lambda pair: (-pair[0], pair[1]["parts"], pair[1]["id"]))
         matches.append(
-            dict(
-                id=f["id"],
-                section=f["section"],
-                techniques=techniques,
-                candidates=[r["id"] for _, r in scores[:3]],
-                score=scores[0][0] if scores else 0,
-                priority=f["priority"],
-            )
+            dict(id=f["id"], section=f["section"], techniques=techniques, references=[], priority=f["priority"])
         )
-    selected = []
-
-    def add(key):
-        if key not in selected and len(selected) < limit:
-            selected.append(key)
-
-    for match in sorted(matches, key=lambda x: (x["priority"] == "optional", -x["score"])):
-        if match["candidates"]:
-            add(match["candidates"][0])
-    for match in matches:
-        if "lattice" in match["techniques"]:
-            for key in match["candidates"][1:]:
-                if next(r for r in index() if r["id"] == key).get("fragment"):
-                    add(key)
-    for m in matches:
-        m["references"] = [key for key in m["candidates"] if key in selected]
-    return dict(domain=family, features=matches, references=selected)
+    return dict(domain=family, features=matches, references=[])
 
 
 def refresh(d, description):
@@ -262,7 +229,7 @@ def refresh(d, description):
     text = description + " " + d.o.prompt
     primary = description if subject(description) else text
     retrieval.begin(d, plan_domain(primary, d.target))
-    plan = choose_features(primary, d.target, search=getattr(d, "retrieval", None))
+    plan = choose_features(primary, d.target)
     studies = portfolio.select(plan["domain"], d.target, getattr(d, "retrieval", None))
     if plan["domain"] == "bird":
         from .designer import standing_bird
@@ -284,8 +251,8 @@ def restore(d, plan):
     from .designer import template
 
     d.feature_plan = plan
-    table = {r["id"]: r for r in index()}
-    d.refs = [table[k] for k in plan["references"] if k in table]
+    d.refs = []
+    d.sets = []
     if plan["domain"] == "figure" and d.o.workshop and "jointArm(" not in d.sys:
         d.sys += "\n" + template("figure")
     architecture = plan["domain"] == "architecture"
@@ -300,8 +267,6 @@ def restore(d, plan):
     )
     if (architecture or trees) and "understory(x,z,y," not in d.sys:
         d.sys += "\n" + template("woodland")
-    # The catalog titles used for web photo discovery need not be design hints.
-    d.sets = [r for r in d.sets if any(r["number"].split("-")[0] == a["set"] for a in d.refs)]
 
 
 def blocks(d, focus=None, *, studies=None):
@@ -309,16 +274,9 @@ def blocks(d, focus=None, *, studies=None):
     if not plan:
         return []
     rows = [f for f in plan["features"] if focus is None or f["id"] in focus]
-    reference = d.path / "body-study" / "coupe-example.json"
-    if reference.is_file():
-        # Prefer the validated region chosen for this exact target over an
-        # unrelated catalog fragment with the same broad topic.
-        sections = json.loads(reference.read_text()).get("sections", [])
-        covered = {i for section in sections for i in section["ids"]}
-        rows = [f for f in rows if f["id"] not in covered]
     lines = []
     for row in rows:
-        options = row["techniques"] + row["references"]
+        options = row["techniques"]
         if options:
             lines.append(f"#{row['id']} {row['section']} → " + ", ".join(options))
     extra = portfolio.blocks(d, focus, studies)
@@ -330,42 +288,4 @@ def blocks(d, focus=None, *, studies=None):
             + "\n".join(lines)
         )
     ]
-    for r in d.refs:
-        ids = [row["id"] for row in rows if r["id"] in row["references"]]
-        if not ids:
-            continue
-        a = inspect_assembly(r["id"])
-        # Keep every support in a measured local excerpt. The older index
-        # also includes entire models, which must only contribute a sample.
-        parts = a["placements"]
-        priority = {
-            "2417",
-            "2423",
-            "3937",
-            "3938",
-            "60592",
-            "38320",
-            "60601",
-            "60602",
-            "60607",
-            "30046",
-        }
-        order = (
-            list(range(len(parts)))
-            if a.get("inventory")
-            else sorted(
-                range(len(parts)), key=lambda j: (parts[j].split()[-1][:-4] not in priority, j)
-            )[:14]
-        )
-        sites = [site for site in a["studs_index_xyz_normal"] if site[0] in order][:6]
-        adaptation = "Brickwith adaptation. Some original details may be omitted. " if a.get("stocked_excerpt") else ""
-        result += [
-            api.say(
-                f"{r['id']} for {ids} · {r['title']} / {r['section']} by {r['author']}. {r['study_note']} "
-                f"{adaptation}Size {r['dimensions_ldu']} LDU. 20 per stud, 8 per plate. Down is +y. "
-                f"Measured part rows with original indices and sample stud normals {sites}. Only use supported Lua commands.\n"
-                + "\n".join(f"{j} {parts[j]}" for j in order)
-            ),
-            api.image_block(REF / r["preview"], 360),
-        ]
     return result + extra

@@ -19,6 +19,7 @@ KEYWORDS = {
     "polar class cutter": "icebreaker polar star sea coast guard ship cutter wagb",
     "sculpted diorama figures": "small people figures human statue sculpture diorama miniature",
     "suspension span": "bridge cables suspended deck suspension span crossing towers vertical hangers mainlines catenary",
+    "swept wings": "dragon bat wyvern hinged wings ribbed membrane spread web shoulder fantasy drake",
     "waterline bow": "ship hull boat prow curved waterline bow stem marine",
     "wheel arch": "tire fender mudguard wheel arch well clearance vehicle car truck",
 }
@@ -33,6 +34,13 @@ APPLICATIONS = {
             "Adapt the stations and colors to the subject."
         ),
         ("radial.png", "pontoons.png", "airfoil.png"),
+    ),
+    "swept wings recipe": (
+        (
+            "Emerald dragon, 2,046 pieces. Beam and both wings shown first, then the full application. "
+            "Test on fixture place('3020',2,8,0,0) with skywings(10,1,0)."
+        ),
+        ("yoke.png", "dragon.png"),
     ),
     "hinged plane recipe": (
         (
@@ -77,6 +85,21 @@ def matching_recipes(query: str, limit: int | None) -> list[str]:
             limit is not None
             or not aliases.intersection({"bridge", "cable"})
             or terms.intersection({"arch", "beam", "drawbridge", "stayed", "footbridge", "micro"})
+        ):
+            continue
+        if name == "swept wings recipe" and (
+            (limit is not None and limit <= 291)
+            or not aliases.intersection({"dragon", "bat", "wing"})
+            or "airplane" in aliases
+            or terms.intersection({"seaplane", "jet", "bird", "insect", "folded", "wingless"})
+        ):
+            continue
+        if (
+            name == "swept wings recipe"
+            and not aliases.intersection({"wing", "shoulder"})
+            and terms.intersection(
+                {"head", "jaw", "teeth", "horns", "foot", "feet", "leg", "legs", "tail", "claw", "claws"}
+            )
         ):
             continue
         # Keep context words such as "small", "open" and "curved" from independently

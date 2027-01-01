@@ -325,8 +325,8 @@ def test_alternative_mechanisms_are_available_without_prompt_tokens():
         ("perched-toucan", "3680"),
         ("ring-necked-pheasant", "60471"),
         ("display-peacock", "14417"),
-        ("mustang-2020", "3937"),
     } <= families
+    assert not {"mustang-2020", "classic-turbo"} & {source for source, _ in families}
     assert (
         donor_fit.shortlist(
             [{"section": "wall", "functions": ["fixed"]}], opportunities.catalog()

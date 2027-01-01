@@ -12,7 +12,6 @@ from pip_premium_chatgpt.engine import (
     features,
     hybrid,
     portfolio,
-    references,
     search_catalog,
     techniques,
 )
@@ -25,7 +24,6 @@ def compare(subject, queries=(), *, domain=None, digest=None):
     domain = domain or features.subject(subject)
     studies = portfolio.catalog()
     methods = techniques.choices()
-    excerpts = {row["id"]: row for row in references.index()}
     rows = {row.id: row for row in search_catalog.registered_records()}
     ranker = hybrid.Ranker(rows.values())
 
@@ -58,7 +56,6 @@ def compare(subject, queries=(), *, domain=None, digest=None):
 
     def candidates(query, kinds):
         feature = {"section": query, "detail": ""}
-        primary, detail = features.feature_terms(feature)
         hits = ranker.query(feature)
         results = []
         for key in sorted(
@@ -74,11 +71,6 @@ def compare(subject, queries=(), *, domain=None, digest=None):
                 if domain and not mounts.intersection(item["mounts"]):
                     continue
                 info = {"mounts": item["mounts"], "requires": item.get("requires", {})}
-            elif row.kind == "catalog":
-                if domain and not features.relevant(
-                    excerpts[row.key], domain, primary, detail, hit
-                ):
-                    continue
             elif row.key.startswith("study/"):
                 item = studies[row.key.removeprefix("study/")]
                 if domain and domain not in item["domains"]:
@@ -91,8 +83,6 @@ def compare(subject, queries=(), *, domain=None, digest=None):
                     "pieces": item.get("count", item.get("source_count")),
                     "visual_only": item.get("visual_only", False),
                 }
-            elif domain and domain != "car":
-                continue  # The other replayable programs are car bodies and regions.
             if not hit.get("parts") and not anchors.intersection(hit["matches"]):
                 continue
             results.append(
@@ -120,7 +110,7 @@ def compare(subject, queries=(), *, domain=None, digest=None):
         "examples": candidates(subject, {"body"}),
         "features": {
             q: {
-                "sections": candidates(q, {"section", "catalog"}),
+                "sections": candidates(q, {"section"}),
                 "techniques": candidates(q, {"technique"}),
             }
             for q in queries or [subject]

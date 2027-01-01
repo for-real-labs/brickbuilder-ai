@@ -10,7 +10,7 @@ Pip Premium reads the same [Brickwith inventory](../src/data/brickwith_parts.csv
 
 [Assembly templates](engine/brickwith.py) preserve the footprints expected by existing Lua commands. For instance, three panes and a header form the front windshield. The physical checks, renders, instructions and parts lists use the expanded pieces. The site checks the final model against the supplier catalog again before saving it.
 
-[Imported studies](../scripts/build_pip_portfolio.py) can be partial adaptations when the source includes unavailable molds, prints or custom geometry. Their recorded count and previews describe the adapted placements. Replay-verified studies require an exact placement fingerprint and assembly replay. [Together by the Water’s Edge](reference/portfolio/reviewed-waters-edge.json) uses the [516-piece Revision 22](../tests/fixtures/waters-edge-r22.ldr). Its 16 sections include measured placements, dimensions and stud locations. Only the complete model has been checked as a standalone assembly. Visual studies preserve the full source reconstruction separately. Pip receives images and advisory descriptions with an explicit assembly disclaimer. Only stocked part and color combinations contribute to searchable inventory.
+Replay-verified studies require an exact placement fingerprint and assembly replay. [Together by the Water’s Edge](reference/portfolio/reviewed-waters-edge.json) uses the [516-piece Revision 22](../tests/fixtures/waters-edge-r22.ldr). Its 16 sections include measured placements, dimensions and stud locations. Only the complete model has been checked as a standalone assembly. Visual studies preserve the full source reconstruction separately. Pip receives images and advisory descriptions with an explicit assembly disclaimer. Only stocked part and color combinations contribute to searchable inventory.
 
 ## Runtime
 
@@ -35,15 +35,13 @@ The workshop searches for a body, individual sections and construction technique
 Premium considers a connection for each target during the existing planning call. Local fitting can add several independent mechanisms and check their combined positions, even without a mount request. It tests functional goals such as closing a cover or completing a revolution. It rejects conflicting additions and preserves the verified draft if replay or export fails. See [assembly fitting](ASSEMBLY_EXPERIMENT.md) for registration, limits, evidence and reproduction.
 
 - [Reviewed studies](reference/portfolio/) contain full placements, selected sections, insertion checks on the complete build, previews and measured examples. The JSON brief names the selected placements and any new techniques. A section can rely on the surrounding model for support.
-- [The Standard importer](../scripts/build_pip_portfolio.py) rebuilds `standard.zip` from the public Standard catalogs, recipes, helper styles and checked-in construction examples. Run `PYTHONPATH=. .venv/bin/python scripts/build_pip_portfolio.py` from `backend/` after running `python setup_ldraw.py` with the same LDraw directory. Set `LDRAW_DIR` to that directory. The importer does not read customer generations. The worker reads the resulting data without executing donor Python.
-- Each archive contains `index.json` with source credits and searchable metadata. The measured entries also have a placement file and a WebP render. A section refers to its parent for provenance. [Vehicle credits](../pip_agent/examples/vehicles/README.md), [example sources](../pip_agent/examples/library/SOURCES.md) and the LDraw licenses below apply to the corresponding studies. The representative skull geometry is documented in [the supplier part](../supplier_parts/gds-90596.dat).
-- Standard studies offer design guidance. A translated Lua example is included only when it reproduces all the sampled placements in workshop coordinates. Every new build still goes through the workshop’s part, connection, clearance and assembly checks. The importer never expands the approved parts list.
+- Premium loads reviewed archives only. The [archive writer](../scripts/build_pip_portfolio.py) packages the selected model, sections, lessons and source credits. Standard recipes, worked components, imported style examples and legacy OMR excerpts stay out of Premium search. The old coupe programs remain available for saved script replay and offline tests only. The reviewed library also supplies the mount index. Native part placement and construction methods remain available.
 
 Use `.venv/bin/python -m pytest -q tests/test_workshop_portfolio.py tests/test_fix_model_skill.py` from `backend/` with LDraw installed to check retrieval, placement identity, extracted contacts and replay.
 
 ## Sources
 
-- The [OMR index](reference/index.json) and [section index](reference/studies.json) identify the source model, author, section and licence for each derived placement record and preview. The excerpts and renders use the attributed [LDraw Official Model Repository](https://library.ldraw.org/omr) models under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Part geometry comes from the host's [official parts library](https://library.ldraw.org/documentation/licenses-and-legal/legal-information).
+- The review briefs and archives credit their sources. Part geometry comes from the host's [official parts library](https://library.ldraw.org/documentation/licenses-and-legal/legal-information).
 - The compressed search indexes are derived from [Rebrickable inventory and set data](https://rebrickable.com/downloads/). They provide searchable set metadata, image links and optional example set IDs. A missing example set leaves the corresponding export field blank. Brickwith determines availability. No catalog photos, private prompts, customer files or benchmark outputs are distributed here.
 
 ## Seated figure drafts
@@ -61,18 +59,17 @@ The first command explicitly uses the seated figure. The second reuses the saved
 
 ## Editable Premium examples
 
-The Premium workshop can adapt the two local coupe programs, four reviewed birds, two reviewed houses and two reviewed trees. A named subject, matching selected Premium model or reviewed section parent can suggest a build. This path excludes the Standard archive. The first designer receives a complete editable program and preview only after assembly planning, export and independent replay. It may use the program, change it or design a different model.
+The Premium workshop can adapt reviewed birds, houses, trees, the fisherman scene and the Medieval Dragon. A named subject, matching selected Premium model or reviewed section parent can suggest a build. This path excludes the Standard archive. The first designer receives a complete editable program and preview only after assembly planning, export and independent replay. It may use the program, change it or design a different model.
 
 From the backend directory with the workshop environment and LDraw library, try a local build without provider calls.
 
 ```sh
-python -m pip_premium_chatgpt.engine.premium_studies --prompt "Blue Ford Mustang with a white stripe and smooth hood" /tmp/mustang
 python -m pip_premium_chatgpt.engine.premium_studies --prompt "Peacock with a teal fan and round yellow spots" /tmp/peacock
 python -m pip_premium_chatgpt.engine.premium_studies --prompt "Lakehouse with a green roof and twin chimneys" /tmp/lakehouse
 python -m pip_premium_chatgpt.engine.premium_studies --prompt "Short spring maple" /tmp/maple
 ```
 
-Use `--help` for the allowed example names. The car and tree outputs use native workshop helpers. The reviewedModel command builds a complete bird or house from a fingerprinted drawing with optional shape and section-color edits. The output includes study.json and a verified folder with the program, step guide, parts, model and assembly checks. The record distinguishes executed helpers and placement edits from associated library lessons. All colors depend on available stock. Physical clutch strength and handling require a real build.
+Use `--help` for the allowed example names. Tree outputs use native workshop helpers. The reviewedModel command builds a complete bird or house from a fingerprinted drawing with optional shape and section-color edits. The output includes study.json and a verified folder with the program, step guide, parts, model and assembly checks. The record distinguishes executed helpers and placement edits from associated library lessons. All colors depend on available stock. Physical clutch strength and handling require a real build.
 
 ### Composing a different silhouette
 
@@ -97,7 +94,7 @@ In this mode plain rectangular plates are a last resort for visible shaping. The
 
 1. Follow the [registration guide](../../.agents/skills/brickbuilder-fix-model-or-add-example/references/registration.md) for approval, attribution and physical review. For a new approved whole build, use `python -m scripts.register_workshop_study model.ldr brief.json` from the backend. Keep both `reference/portfolio/reviewed-<slug>.zip` and its matching JSON manifest. Section indices are one-based and tied to the ordered placement hash. Split independently editable surfaces, trim, appendages and mount covers into named sections. The last matching section controls recoloring, replacement and translation where groups overlap.
 2. In a fresh backend environment with LDraw installed, run `python -m pip_premium_chatgpt.engine.study_edits <slug>`. Check the digest, section colors and map against the model. A covered site names a candidate removal. Clearance and strength still require testing. If useful sites are absent, document the limitation. Never mark an unverified model as reviewed to enable edits.
-3. Check retrieval with a related prompt and an unrelated control. Premium workshop strategy G can select a named source, a matching reviewed model or a source supported by multiple retrieved sections. An explicit slug with spaces works as a control. The two existing car programs and the seated figure rig have their own loading paths. A newly registered drawing needs no new Lua template. Photo prompts, existing-model edits, visual records and the Standard archive do not enter this automatic route.
+3. Check retrieval with a related prompt and an unrelated control. Premium workshop strategy G can select a named source, a matching reviewed model or a source supported by multiple retrieved sections. An explicit slug with spaces works as a control. The seated figure rig has its own loading path. A newly registered drawing needs no new Lua template. Photo prompts, existing-model edits, visual records and the Standard archive do not enter this automatic route.
 4. For an authorized generation test, use a different role, species or feature. Give no part IDs or mounting instructions. Compare the selected render with the source and flag missing features. Check `build-notes.json` for `study_edits` and `study_adaptation` (or the equivalent figure fields). Search results only show what was offered. Confirm actual geometry, source digest, color changes and cost. Replay `final` with `engine.audit.verify`, compare the saved Lua to the LDraw export, and open the guide through its last step. A changed color alone fails the geometry check. Do not register the generated variant automatically.
 
 ### Planning a new silhouette

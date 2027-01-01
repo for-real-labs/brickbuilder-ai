@@ -11,7 +11,7 @@ from unittest.mock import Mock
 import pytest
 
 from pip_premium_chatgpt import generation, worker
-from pip_premium_chatgpt.engine import catalog, provider, references, sandbox
+from pip_premium_chatgpt.engine import catalog, portfolio, provider, sandbox
 from pip_premium_chatgpt.engine.parts import APPROVED, COMPONENTS, LAYOUT, MODULES
 from src.utils.parts_catalog import PartsCatalog, PartsUnavailable
 from src.utils.supplier_catalog import catalog_path
@@ -111,10 +111,9 @@ def test_saved_public_data_is_complete():
     assert evidence and evidence.keys() <= APPROVED
     assert all(cs and cs.keys() <= stock[n].keys() for n, cs in evidence.items())
     assert catalog.find_sets("cabin")
-    for row in references.index():
-        assert row["author"] and row["license"]
-        assert (references.REF / row["preview"]).is_file()
-        assert references.inspect_assembly(row["id"])
+    models = [v for v in portfolio.catalog().values() if v["kind"] == "model"]
+    assert models and all(row["author"] and row["license"] for row in models)
+    assert all(row["book"].startswith("reviewed-") for row in models)
 
 
 @pytest.mark.parametrize("number, color", [("3001", 1), ("alias", 4), ("6267", 40)])

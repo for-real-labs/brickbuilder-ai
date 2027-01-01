@@ -12,10 +12,9 @@ def preflight():
     from .engine.ldraw import geometry, lookup
     from .engine.parts import APPROVED, MODULES
     from .engine.portfolio import catalog
-    from .engine.references import index
 
-    standard = any(row["book"] == "standard.zip" for row in catalog().values())
-    if not (db("available") and index() and standard and len(geometry("3001").faces)):
+    reviewed = any(row["kind"] == "model" for row in catalog().values())
+    if not (db("available") and reviewed and len(geometry("3001").faces)):
         raise RuntimeError("Missing construction data")
     if not APPROVED:
         raise RuntimeError("No supported Brickwith parts")

@@ -13,11 +13,12 @@ def test_recipe_aliases_and_mounting_examples():
     for q in ("bridge", "suspension crossing", "catenary cables", "suspended deck"):
         assert "suspension span recipe" in matching_recipes(q, None)
     for q in ("hinged wyvern wings", "a bat with ribbed wings"):
-        assert "swept wings recipe" not in matching_recipes(q, None)
+        assert "swept wings recipe" in matching_recipes(q, None)
     for q in ("cable stayed bridge", "micro bridge", "arch bridge"):
         assert "suspension span recipe" not in matching_recipes(q, None)
-    assert "swept wings recipe" not in recipes.CATALOG
+    assert "swept wings recipe" not in matching_recipes("dragon teeth and claws", None)
     assert "waterline bow recipe" not in matching_recipes("curled tail", None)
+    assert "swept wings recipe" not in matching_recipes("wing", 100)
     assert "suspension span recipe" not in matching_recipes("suspension bridge", 100)
     for name in recipes.PREMIUM_ONLY:
         text, images = application(name)
@@ -100,6 +101,7 @@ high_wing(10,41,11,span={span},paint=1,braces={braced},roundels={span in (48, 64
     "name,fixture,component",
     [
         ("light aircraft recipe", "place('3710',14,-2,23,1)", "radial_motor(0,24,1)"),
+        ("swept wings recipe", "place('3020',2,8,0,0)", "skywings(10,1,0)"),
         ("hinged plane recipe", "place('3020',2,0,0,0)", "f=hinged_plane(0,1,0)\nf('3710',2,1.5,1,2)"),
     ],
 )

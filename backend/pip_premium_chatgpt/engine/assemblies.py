@@ -165,7 +165,7 @@ def resolve(key):
         module = snapshot().get(key)
     elif source.startswith("stock-"):
         module = compose(source[6:])
-    elif source in study_edits.sources():
+    elif study_edits.replayable(source):
         module = extract(source).get(key)
     else:
         module = None
@@ -424,7 +424,7 @@ def alternate(module, placed, preferred=None):
 
 def sizes(module):
     yield module
-    if module.leaves and module.source in study_edits.sources():
+    if module.leaves and study_edits.replayable(module.source):
         options = extract(module.source).values()
         shorter = [
             m
@@ -445,7 +445,7 @@ def customize(module, option):
     if (
         option in ("longer", "shorter")
         and module.leaves
-        and module.source in study_edits.sources()
+        and study_edits.replayable(module.source)
     ):
         candidates = extract(module.source).values()
         for candidate in sorted(

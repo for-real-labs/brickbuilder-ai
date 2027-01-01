@@ -376,7 +376,10 @@ def test_cost_breakdown_excludes_construction_and_repricing(tmp_path):
 
 
 def test_numbered_car_parts_and_model_year_are_distinct():
-    ranker = hybrid.Ranker(search_catalog.registered_records())
+    from pip_premium_chatgpt.engine import coupe_examples
+
+    cars = car_library.registered(coupe_examples.LIBRARY)
+    ranker = hybrid.Ranker(search_catalog.records({}, cars, []))
     keys = ranker.query({"section": "Design", "detail": "Need 42918 or 2020"})
     assert keys["body:mustang-2020.lua"]["parts"] == ["42918"]
     assert keys["section:mustang-2020.lua/hood"]["parts"] == ["42918"]

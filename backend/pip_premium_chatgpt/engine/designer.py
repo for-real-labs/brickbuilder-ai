@@ -1,6 +1,5 @@
 """Prompt assembly is independent of the scoring and comparison code."""
 
-import json
 import re
 import time
 from dataclasses import asdict, dataclass
@@ -8,9 +7,7 @@ from pathlib import Path
 
 from . import provider as api
 from . import targets
-from .catalog import find_sets
-from .paths import REF, RUNS, write_json
-from .references import find_references, inspect_assembly
+from .paths import RUNS, write_json
 
 PROMPTS = Path(__file__).with_name("prompts")
 
@@ -152,11 +149,6 @@ class Design:
         self.sys += template("end")
         self.refs = []
         self.sets = []
-        if lookup and opts.strategy in ("B", "C", "D", "G"):
-            road = touring_car(opts.prompt)
-            if road or not (opts.workshop and opts.strategy == "G"):
-                self.refs = find_references(opts.prompt, 3, unique=True, road_car=road)
-            self.sets = find_sets(opts.prompt, 4, road_car=road)
 
     def photo_vehicle(self, vehicle):
         """Enable car tools after the existing vision stage identifies a road car."""
@@ -183,32 +175,6 @@ class Design:
             from .features import blocks
 
             return items + blocks(self)
-        if self.refs:
-            items.append(
-                api.say(
-                    "Independent technique studies, for inspiration only. The brief takes precedence. Catalog search: "
-                    + json.dumps(self.sets)
-                )
-            )
-        for ref in self.refs:
-            items += [
-                api.say(
-                    f"{ref['title']} / {ref['section']} by {ref['author']}. {ref['study_note']}"
-                ),
-                api.image_block(REF / ref["preview"], 360),
-            ]
-            if self.o.strategy != "B":
-                a = inspect_assembly(ref["id"])
-                items.append(
-                    api.say(
-                        "Measured LDraw fragment, units of 1/20 stud, +y down. 8 LDU per plate. Extents "
-                        + str(a["dimensions_ldu"])
-                        + ". Placements then example studs [part index,x,y,z,nx,ny,nz]. Use only our supported functions.\n"
-                        + "\n".join(a["placements"][:12])
-                        + "\n"
-                        + str(a["studs_index_xyz_normal"][:5])
-                    )
-                )
         return items
 
     def start(self):

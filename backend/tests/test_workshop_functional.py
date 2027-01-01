@@ -150,8 +150,12 @@ def test_rotation_does_not_prove_closure_or_lifting():
 
 
 @geometry
-def test_requested_payload_and_automatic_second_joint_round_trip(tmp_path):
-    from pip_premium_chatgpt.engine import assembly_payload
+def test_requested_payload_and_automatic_second_joint_round_trip(tmp_path, monkeypatch):
+    from pip_premium_chatgpt.engine import assemblies, assembly_payload
+
+    reviewed = opportunities.catalog()
+    hinge = assemblies.resolve("classic-turbo:6b8aa23276d98427")
+    monkeypatch.setattr(opportunities, "catalog", lambda: [hinge.describe(), *reviewed])
 
     code = (
         PAIR.split('section("deck")')[0]

@@ -163,11 +163,9 @@ def test_direct_example_checks_existing_builds_sections_methods_and_exact_matche
     assert any("roof" in r["id"] for r in result["features"]["gable roof"]["sections"])
     assert not any("mustang" in r["id"] for r in result["examples"])
     car = lookup.compare("2020 Ford Mustang", ["hood bonnet"], domain="car")
-    assert car["examples"][0]["id"] == "body:mustang-2020.lua"
-    assert not car["matching_reviewed_placements"]
-    assert "section:mustang-2020.lua/hood" in {
-        r["id"] for r in car["features"]["hood bonnet"]["sections"]
-    }
+    assert not car["examples"] and not car["matching_reviewed_placements"]
+    assert not car["features"]["hood bonnet"]["sections"]
+    assert car["features"]["hood bonnet"]["techniques"]
 
 
 def test_shape_keywords_find_model_without_matching_its_title(monkeypatch):

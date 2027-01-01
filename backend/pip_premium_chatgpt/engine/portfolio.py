@@ -25,7 +25,7 @@ def fingerprint(parts, *, ordered=False):
 @lru_cache(maxsize=1)
 def catalog():
     records = {}
-    for path in sorted((REF / "portfolio").glob("*.zip")):
+    for path in sorted((REF / "portfolio").glob("reviewed-*.zip")):
         with ZipFile(path) as book:
             for key, row in json.loads(book.read("index.json")).items():
                 if key != row["id"] or key in records or not re.fullmatch("[a-z0-9-]+", key):
@@ -40,7 +40,7 @@ def catalog():
 
 def methods():
     for key, row in catalog().items():
-        if row["kind"] in ("style", "recipe", "lesson"):
+        if row["kind"] == "lesson":
             yield (
                 key,
                 dict(
@@ -95,7 +95,7 @@ def select(domain, targets, search, issues=None):
     library = catalog()
     bodies, sections = [], []
     for row in library.values():
-        if row["kind"] == "model" and not row.get("component"):
+        if row["kind"] == "model":
             if domain not in row["domains"]:
                 continue
             hit = search.hits.get(0, {}).get(document(row))
@@ -105,7 +105,7 @@ def select(domain, targets, search, issues=None):
             if matched or hit.get("similarity", 0) >= 0.55:
                 score = hit["score"] + 0.09 * len(subject & terms(row["feature"]))
                 bodies.append((score, row["id"], hit))
-        elif row["kind"] == "section" or row.get("component"):
+        elif row["kind"] == "section":
             sections.append(row)
     result = {}
     parent = None
@@ -208,7 +208,7 @@ def select(domain, targets, search, issues=None):
             key,
             {
                 "id": key,
-                "parent": row.get("parent") or row["recipe"],
+                "parent": row["parent"],
                 "section": row.get("section", row["feature"]),
                 "lesson": row["how"],
                 "targets": [],
@@ -235,7 +235,9 @@ def placement_ids(row):
 
 def example(root, key, label):
     """Keep only a measured neighborhood in context. Retain evidence for the review log."""
-    row = catalog()[key]
+    row = catalog().get(key)
+    if row is None:  # A saved plan can name an example retired since the last draft.
+        return []
     path = root / "studies" / (key + ".webp")
     path.parent.mkdir(exist_ok=True)
     with ZipFile(REF / "portfolio" / row["book"]) as book:

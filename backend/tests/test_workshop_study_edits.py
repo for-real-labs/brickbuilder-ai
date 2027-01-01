@@ -25,7 +25,7 @@ def design(prompt, domain="bird", **studies):
 
 
 def test_only_use_relevant_editable_sources():
-    assert study_edits.candidate(design("Porsche patrol", "car")) == "classic-turbo"
+    assert study_edits.candidate(design("Porsche patrol", "car")) is None
     assert (
         study_edits.candidate(
             design("A nest in a maple", sections=[{"parent": "reviewed-maple-slender"}])
