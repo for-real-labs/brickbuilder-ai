@@ -282,3 +282,63 @@ def test_repeat_fit_requires_the_same_support_pattern():
     assert list(section_fit.options(section, body, index)) == [1]
     # A non-grid offset must not silently snap to a different placement.
     assert not section_fit.options([section[0], piece("3024", 20.5)], body, index)
+
+
+@geometry
+def test_swivel_transfers_a_separate_load_without_overwriting_edits(tmp_path):
+    import numpy as np
+
+    from pip_premium_chatgpt.engine import assemblies, ldraw, section_fit
+    from pip_premium_chatgpt.engine.seated_figure import rotation
+
+    def piece(n, pos, color=0):
+        return ldraw.Instance(n, color, np.array(pos), np.eye(3))
+
+    module = assemblies.Module(
+        "fixture",
+        "pivot",
+        [
+            piece("3680", [0, 0, 0]),
+            piece("3679", [0, 0, 0], 71),
+            piece("3795", [0, -8, 0]),
+        ],
+        1,
+        1,
+        (),
+    )
+    host = ldraw.Instance("3022", 0, np.ones(3), rotation(30, 0))
+    lines = ['studyLocal(1, "3022", 0, 0, -8, 60, 0, 0, 0)']
+    design = SimpleNamespace(
+        path=tmp_path,
+        section_host=([host], {}),
+        section_fits={"platform": ([], {1: ([1], lines)})},
+        swivels={module.key: module},
+    )
+    workspace = studio.Workspace(design)
+    workspace.code = "body()"
+    workspace.invoke("fit_section", "platform 1")
+    assert "3679" in workspace.invoke("extract_assembly", module.key)
+    arg = "platform 1 swivel " + module.key
+    with pytest.raises(ValueError):
+        section_fit.append(workspace.code, arg + "x", design)
+    import json
+
+    design.feature_plan = {
+        "studies": {"sections": [{"section": "platform", "id": "platform"}]}
+    }
+    (tmp_path / "bearing-options.json").write_text(
+        json.dumps([{"key": module.key, "targets": ["platform swivel"]}])
+    )
+    original = workspace.code
+    workspace.current = "v1"
+    workspace.records["v1"] = {"valid": True, "exportable": True}
+    assert "@fit_section " + arg in workspace.progress()
+    assert workspace.code == original
+    assert arg not in workspace.progress()
+    workspace.invoke("fit_section", arg)
+    for part in ("3680", "3679", "3795", "3022"):
+        assert workspace.code.count(f'"{part}"') == 1
+    assert "studyRemove" not in workspace.code
+    for code in (workspace.code, original.replace("60,", "80,")):
+        with pytest.raises(ValueError):
+            section_fit.append(code, arg, design)

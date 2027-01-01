@@ -1,12 +1,13 @@
 """Turn measured sections into editable local placements, never automatic cuts."""
 
 import json
+import re
 from functools import lru_cache
 from itertools import product
 
 import numpy as np
 
-from . import ldraw, portfolio, study_edits
+from . import ldraw, portfolio, section_swivel, study_edits
 from .paths import write_json
 from .seated_figure import rotation
 
@@ -100,6 +101,7 @@ def options(pieces, model, index):
 
 
 def prepare(design, name):
+    design.swivels = section_swivel.offered(design.path)
     studies = (getattr(design, "feature_plan", None) or {}).get("studies", {})
     catalog = portfolio.catalog()
     selected = [
@@ -115,10 +117,18 @@ def prepare(design, name):
     design.section_host = (model, index)
     text = [
         (
-            "Optional measured sections matched by feature. These take precedence over generic "
-            "mechanism suggestions. Use compatible examples even without a graft key. "
+            "Optional measured sections matched by feature. Combine examples within a feature. "
+            "Before editing, use @notes to identify the appearance donor, structural support and "
+            "movement mechanism for each moving feature. Consider its adjacent support too. "
+            "Compare the inherited joint with a suggested bearing from another example for "
+            "travel, stability and clearance. After validating a baseline, try the most promising "
+            "alternative in a separate version while budget allows. Transfer just the bearing "
+            "under the whole moving section using studyLocal when the donor shape is unrelated. "
+            "Check the load stays connected through the bearing with no rigid bypass. "
+            "Keep the validated fallback if the experiment fails or adds no useful motion. "
+            "Use compatible examples even without a graft key. "
             "First write the body edit and clear conflicting originals, keeping the listed supports. "
-            "Then use @fit_section ID anchor ... on a separate tool line after @edit_script and before "
+            "Then use @fit_section ID NUMBER [NUMBER ...] on a separate tool line after @edit_script and before "
             "@run_script. It appends editable studyLocal calls for missing pieces only. "
             "List multiple proposed anchors to repeat a section. No pieces are removed automatically. "
             "Do not also draw those additions. Use @extract_assembly ID to inspect the numbered "
@@ -128,6 +138,14 @@ def prepare(design, name):
             "Suggestions inferred from the brief are optional, never new requirements."
         )
     ]
+    if design.swivels:
+        text.append(
+            "After a verified fit, try @fit_section ID NUMBER swivel KEY in a separate "
+            "version on one unchanged measured load. This repositions the entire payload "
+            "on a donor plate and turntable between two full underside seats. Run and "
+            "inspect before accepting. @extract_assembly KEY shows the donor. Available "
+            "swivels: " + ", ".join(design.swivels)
+        )
     log = {}
     for key in selected:
         row = catalog[key]
@@ -157,6 +175,22 @@ def append(code, args, design):
         )
     key = tokens[0]
     pieces, matches = sections[key]
+    if len(tokens) == 4 and tokens[2] == "swivel":
+        anchor = int(tokens[1])
+        module = getattr(design, "swivels", {}).get(tokens[3])
+        if module is None or anchor not in matches:
+            raise ValueError("Use a proposed anchor and offered swivel key")
+        shared, lines = matches[anchor]
+        marker = f'section("{key}/{anchor}")'
+        if marker + "\n" + "\n".join(lines) not in code:
+            raise ValueError("Restore the original fitted section first")
+        result = section_swivel.insert(
+            code, anchor, design.section_host[0], shared, lines, module
+        )
+        result = result.replace(marker, marker + "\n-- swivel " + module.key, 1)
+        if len(result) > 100000:
+            raise ValueError("Script size limit")
+        return result
     if len(tokens) == 2 and ":" in tokens[1]:
         source, target = map(int, tokens[1].split(":"))
         model, index = design.section_host
@@ -187,3 +221,46 @@ def append(code, args, design):
     if len(result) > 100000:
         raise ValueError("Script size limit")
     return result
+
+
+def alternative(design, code):
+    """Offer one concrete experiment after a verified fit, without changing it."""
+    if not getattr(design, "swivels", None) or not getattr(
+        design, "section_fits", None
+    ):
+        return ""
+    studies = (getattr(design, "feature_plan", None) or {}).get("studies", {})
+    bearings = design.path / "bearing-options.json"
+    if not bearings.exists():
+        return ""
+    rows = json.loads(bearings.read_text())
+    for section in studies.get("sections", []):
+        key = section["id"]
+        if key not in design.section_fits:
+            continue
+        for row in rows:
+            donor = row["key"]
+            label = section.get("section", "").strip()
+            if (
+                not label
+                or donor not in design.swivels
+                or not any(
+                    re.search(r"\b" + re.escape(label) + r"\b", target, re.IGNORECASE)
+                    for target in row["targets"]
+                )
+            ):
+                continue
+            for anchor, (_, lines) in design.section_fits[key][1].items():
+                if "\n".join(lines) not in code:
+                    continue
+                args = f"{key} {anchor} swivel {donor}"
+                try:
+                    append(code, args, design)
+                except ValueError:
+                    continue
+                return (
+                    f" Optional experiment for {section['section']}: @fit_section {args} "
+                    "then @run_script on a new line. The local seats fit. Check whole-model "
+                    "clearance and compare with the verified version before deciding."
+                )
+    return ""

@@ -168,6 +168,7 @@ class Workspace:
         self.checkpoint = None
         self.last_error = None
         self.recoveries = []
+        self.offered_alternative = False
 
     def recover(self, turn):
         """Return to the last good branch after the same compile error twice."""
@@ -211,6 +212,11 @@ class Workspace:
             if candidates:
                 return text + " Repair locally or restore a verified candidate."
             return text + " Prioritize a complete verified version now."
+        if not self.offered_alternative:
+            option = section_fit.alternative(self.design, self.code)
+            if option:
+                text += option
+                self.offered_alternative = True
         meta = record.get("study_adaptation", {})
         sections = meta.get("section_plan", {})
         retained = {
@@ -305,6 +311,11 @@ class Workspace:
             )
         if tool == "extract_assembly":
             sections = getattr(self.design, "section_fits", {})
+            if args in getattr(self.design, "swivels", {}):
+                return "\n".join(
+                    f"{i} {p.line()}"
+                    for i, p in enumerate(self.design.swivels[args].pieces[:80], 1)
+                )
             if args in sections:
                 return "\n".join(
                     f"{i} {p.line()}" for i, p in enumerate(sections[args][0][:80], 1)
@@ -333,7 +344,7 @@ class Workspace:
             self.current = None
             (self.path / "working.lua").write_text(self.code)
             if tool == "fit_section":
-                return f"Appended {args}. Run and check connections before accepting."
+                return f"Applied {args}. Run and check connections before accepting."
             return "Saved, run_script required"
         if tool == "run_script":
             if args not in ("", "probe"):
