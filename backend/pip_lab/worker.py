@@ -238,7 +238,7 @@ def premium(trace):
     c = trace.config
     result = pipeline.run(pipeline.Options(run="build", prompt=c["prompt"], workshop=True, cache=True,
                                            effort=c["effort"], revisions=c["rounds"] - 1,
-                                           cap=c["budget"], reference_search=c["examples"]))
+                                           cap=c["budget"]))
     folder = trace.root / "runs/build"
     for name in ("request", "target", "retrieval", "refinement"):
         path = folder / f"{name}.json"

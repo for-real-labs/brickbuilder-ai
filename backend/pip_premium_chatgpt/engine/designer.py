@@ -2,7 +2,7 @@
 
 import re
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from . import provider as api
@@ -76,9 +76,10 @@ class Options:
     nature: bool = False
     selection_model: str = "opus"
     critique_model: str = "opus"
-    reference_search: bool = True
+    reference_search: bool = False  # Legacy request files only. No web lookup.
     retrieval: str = "auto"
     invent: bool = True
+    persistent: bool = False
 
     def check(self):
         from .retrieval import MODES
@@ -116,11 +117,10 @@ class Options:
 class Design:
     def __init__(self, opts, *, lookup=True):
         opts.check()
-        self.o = opts
+        self.o = replace(opts, history="full") if opts.persistent else opts
         self.path = RUNS / opts.run
         self.ctx = []
         self.target = []
-        self.outlines = []
         self.surfaces = []
         self.examples = []
         self.lookup = lookup

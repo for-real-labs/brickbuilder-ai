@@ -63,6 +63,22 @@ it("keeps run prompts separate from the saved harness until restored", async () 
       expect(button).toBeDefined();
       await act(async () => button!.click());
     }
+    await click("Find references");
+    expect(host.textContent).toContain("Use example builds");
+    await click("Brief & setup");
+    async function changeEngine(model: string) {
+      await act(async () => {
+        const engine = host.querySelector("label select") as HTMLSelectElement;
+        engine.value = model;
+        engine.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    }
+    await changeEngine("premium");
+    await click("Find references");
+    expect(host.textContent).toContain("reviewed construction library");
+    expect(host.textContent).not.toContain("Search for reference images");
+    await click("Brief & setup");
+    await changeEngine(config.model);
     await click("Design");
     expect(host.querySelector("textarea")?.value).toBe("New design");
     expect(host.textContent).toContain("Captured prompt");

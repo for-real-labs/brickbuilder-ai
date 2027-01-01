@@ -94,6 +94,8 @@ def test_opus_reopens_visible_issue_and_uses_verified_parent_only(
         if phase.startswith("vision-"):
             assert "Preserve articulated joints" in str(messages[-1])
             assert "studyRotate" in str(messages[-1])
+            assert "Check the outline first" not in str(messages[-1])
+            assert "intentional openings" in str(messages[-1])
         if phase.startswith(("critique-", "selection")):
             assert "Penalize flat substitutes" in str(messages[-1])
         calls.append(phase)
@@ -132,6 +134,11 @@ def test_opus_reopens_visible_issue_and_uses_verified_parent_only(
     assert out["selected"] == winner
     root = tmp_path / "shed"
     trace = json.loads((root / "refinement.json").read_text())
+    assert not list(root.rglob("outline-*.png"))
+    assert not list(root.rglob("outlines.json"))
+    assert (root / "v1/angle.png").is_file()
+    ranking = json.loads((root / "rounds/1/ranking.json").read_text())
+    assert all("outline" not in row for row in ranking["scores"].values())
     assert len(trace["rounds"]) == (2 if second else 1)
     assert ("selection-2" in calls) == bool(second)
     assert (root / "rounds/1/selection.json").exists()

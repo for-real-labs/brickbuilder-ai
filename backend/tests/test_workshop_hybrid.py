@@ -21,7 +21,7 @@ from pip_premium_chatgpt.engine import (
     techniques,
 )
 from pip_premium_chatgpt.engine.designer import Options
-from pip_premium_chatgpt.engine.paths import write_json
+from pip_premium_chatgpt.engine.paths import LIB, write_json
 
 
 def unit(axis=0):
@@ -563,4 +563,100 @@ def test_truncated_plan_keeps_search_available(tmp_path, monkeypatch, cut):
         assert record["truncated_after"] == "features"
         assert design.feature_plan["domain"] == "fauna"
         assert [f["section"] for f in design.target] == [r["section"] for r in rows]
-        assert design.outlines == []
+        assert "outlines" not in record
+
+
+@pytest.mark.parametrize("upload", [False, True])
+def test_workshop_uses_only_user_images(tmp_path, monkeypatch, upload):
+    from PIL import Image
+
+    from pip_premium_chatgpt.engine import designer, targets
+
+    photo = tmp_path / "original.png"
+    Image.new("RGB", (32, 32), "blue").save(photo)
+    phases = []
+
+    def respond(run, phase, system, messages, **kwargs):
+        phases.append(phase)
+        assert "photo|subject" not in system
+        assert "polygon" not in system
+        blocks = messages[0]["content"]
+        assert [b["type"] for b in blocks] == (
+            ["text", "image"] if upload else ["text"]
+        )
+        return json.dumps(
+            {
+                "subject": "shed",
+                "selected": [1],
+                "outlines": [{"source": "photo", "image": 1}],
+                "features": [
+                    {
+                        "section": "roof",
+                        "detail": "blue",
+                        "source": "photo" if upload else "subject",
+                    }
+                ],
+            }
+        ), "ok"
+
+    monkeypatch.setattr(provider, "spend", lambda run: 0)
+    monkeypatch.setattr(provider, "complete", respond)
+    monkeypatch.setattr(features, "refresh", lambda *args: None)
+    # Even a historical configuration with the old flag enabled cannot fetch images.
+    d = designer.Design(
+        Options(
+            "shed",
+            "a shed",
+            workshop=True,
+            reference_search=True,
+            photos=(str(photo),) if upload else (),
+        )
+    )
+    d.path = tmp_path
+    targets.prepare(d)
+    assert phases == ["target"]
+    assert "outlines" not in json.loads((tmp_path / "target.json").read_text())
+    assert d.target[0]["source"] == ("photo" if upload else "inference")
+    assert not d.examples and not targets.examples(d)
+    assert not (tmp_path / "reference-search.json").exists()
+    if upload:
+        assert (tmp_path / "inputs/original-1.png").read_bytes() == photo.read_bytes()
+
+
+@pytest.mark.skipif(not (LIB / "LDConfig.ldr").is_file(), reason="Needs LDraw colors")
+def test_uploaded_car_profile_is_private_to_vehicle_fit(tmp_path, monkeypatch):
+    from PIL import Image
+
+    from pip_premium_chatgpt.engine import designer, targets
+
+    photo = tmp_path / "car.png"
+    Image.new("RGB", (100, 50), "blue").save(photo)
+    d = designer.Design(Options("car", "", workshop=True, photos=(str(photo),)))
+    d.path = tmp_path
+    trace = {
+        "source": "photo",
+        "image": 1,
+        "yaw": 90,
+        "elevation": 0,
+        "confidence": "high",
+        "points": [[0, 50], [0, 30], [40, 0], [80, 15], [100, 30], [100, 50]],
+    }
+
+    def respond(run, phase, system, messages, **kwargs):
+        assert "Only for a passenger car or coupe" in system
+        return json.dumps(
+            {
+                "subject": "car",
+                "features": [{"section": "roof", "detail": "blue", "source": "photo"}],
+                "vehicle": {"layout": "coupe", "source": "photo", "image": 1},
+                "outlines": [trace],
+            }
+        ), "ok"
+
+    monkeypatch.setattr(provider, "spend", lambda run: 0)
+    monkeypatch.setattr(provider, "complete", respond)
+    monkeypatch.setattr(features, "refresh", lambda *args: None)
+    targets.prepare(d)
+    record = json.loads((tmp_path / "target.json").read_text())
+    assert record["outlines"][0]["points"] == trace["points"]
+    assert "points" not in str(targets.checklist(d))

@@ -1,17 +1,13 @@
 # Visual review in the generation workshop
 
-The service runs the combined workshop strategy G. A supplied photo bypasses web image search. Working files exist only in the temporary directory for this job.
-
-## Reference lookup for text-only requests
-
-Sonnet extracts a public subject name, article title and matching set number when appropriate. The service can look up Wikipedia, Wikimedia Commons and catalog references. It limits download sizes, allows specific HTTPS image hosts and rejects redirects. The planner can keep one subject image and one set image or reject any of them.
+The service runs the combined workshop strategy G. Only user uploads supply external images. Text-only jobs use the brief and local construction library. Working files live in the temporary job directory.
 
 ## Inspecting a run
 
 The following files live in the private job directory until the adapter finishes archiving the review.
 
-1. `request.json` holds the brief and configuration. The workshop stores the original photo bytes in `inputs/`. If no photo is supplied, `reference-search.json` records the candidates and sources.
-2. `target.json` holds the original instructions, selected references and numbered checks. The engine sends them into the first draft and each subsequent revision. Optional inferences remain separate from visible evidence. A failed planning call leaves the original brief as a fallback and records why.
+1. `request.json` holds the brief and configuration. The workshop stores the original photo bytes in `inputs/`.
+2. `target.json` holds the original instructions, user photo records and numbered checks. The engine sends them into the first draft and each subsequent revision. Optional inferences remain separate from visible evidence. A failed planning call leaves the original brief as a fallback and records why.
 3. `v1/validation.json` and the four rendered views describe the actual constructed parts after local repair. Each new version undergoes the same checks.
 4. `critique-1.json` records the independent per-feature review. Later revisions use the same target IDs. An unavailable diagnosis leaves the verified build intact.
 5. `vision-1-input.json` contains the actual revision instructions and identifies the inputs. `system.txt` records the construction rules. In compact mode the previous program and current renders accompany the original request and images. The engine keeps a distinct record of each revision.
@@ -47,25 +43,19 @@ An edit needs an observable gain on a requested feature and must avoid regressio
 
 `build-notes.json` summarizes donor selection, section lessons, methods offered and used, physical checks, attempted repairs, visible improvements, unresolved problems and image links. Each call records the exact image bytes sent, deduplicated by content within the job. The archive includes the original inputs and final views. The notes do not contain raw provider messages.
 
-## Checking the silhouette
+## Reviewing the construction
 
-Before drafting, the planning call may trace up to two views of the main subject. The planner estimates a polygon, camera angle and confidence from the original photo or selected subject image. These are approximate screen-space outlines. A set reference cannot provide a target silhouette. An inferred outline can help plan a text-only build but contributes no numeric weight. An invalid trace leaves the feature checklist available.
-
-Use `section("scene: shore")` for the setting and `section("deck")` for the building itself. All attached parts of the subject count, including wheels, feet, piers and overhangs. Only scenery and internal repair fasteners are omitted from the outline. All parts remain in the assembly checks and normal views.
-
-Each candidate with a trace has an `outlines.json` and one `outline-N.png` per view. The engine projects the repaired LDraw meshes at the estimated camera angle, closes hairline gaps and fills enclosed holes. It centers each silhouette and scales its longest dimension uniformly, preserving aspect ratio. It takes the area of intersection divided by the area of union. In the overlay, dark areas match, teal is missing from the build and orange protrudes beyond the target. The measurements include height divided by width and edge samples at five positions on each axis. The reviewer and reviser receive the overlay with the original evidence.
-
-A high-confidence photo contributes 25% of the combined score. A retrieved subject or medium confidence halves that weight, independently. Low-confidence traces are advisory. Multiple views use the trust-weighted average overlap and a single weight based on the strongest view. Without comparable measurements on every eligible candidate, selection uses the original base score. An angled perspective photo can differ significantly from an orthographic render. Check windows, color, pose and interior details separately. No overlap score bypasses assembly checks.
+The reviewer judges recognition, proportions, shaping, part choice, detail, color and fidelity to uploaded photos from rendered views and close-ups. It checks whether specialized parts, working joints and intentional openings support the subject. General planning and ranking use no traced profiles or area overlap. Physical eligibility and assembly preservation still apply.
 
 ## Fitting a car before the detailed draft
 
-Workshop strategy G runs a separate geometry search before writing a detailed car. The planner records a passenger car or coupe layout in `target.json` with landmarks and estimated proportions. The search requires a medium- or high-confidence outline from an uploaded photo or, in its absence, a retained image of the real subject. Set references and inferred outlines cannot trigger the search.
+Workshop strategy G runs a separate geometry search before writing a detailed car. The planner records a passenger car or coupe layout in `target.json` with landmarks and estimated proportions. The search requires a medium- or high-confidence outline from an uploaded car photo. Set references and inferred outlines cannot trigger the search.
 
 The planner can return four arrays in `vehicle.profiles`. Each is a rough estimate at eleven stations. Top gives width and side gives height along the car from nose to tail. Front and rear give upper height out from the center toward each shoulder. When measuring the LEGO model the engine separates it at the midpoint between axles for the two end views. This prevents a high tail from hiding a low nose. In a typical front three-quarter photo, top and rear are inferred. Each inferred view has one eighth the weight of a visible one and contributes at most 0.003 to the search error. A missing or malformed array contributes nothing. The planner estimates these on the original vision call. The extra renders come from the local part geometry.
 
 The passenger study assembles neutral bodywork on the real chassis. The hood hinge, lamps' support plates, wheel arches, side surfaces and glass use the same parts and coordinates as the detailed build. The study omits seats, steering, the powertrain and decorative surfaces. The coupe uses temporary bodywork. Neither study can enter the assembly export. The search compares the projected outline, upper contour, available landmarks and side proportions. Landmarks can include the axle centers, base and top of the windshield, roof crest and rear deck.
 
-Inspect `body-study/search.json` for the trials and each numbered folder for the reference angle, side view and overlay. When the budget allows, the selection model compares three distinct studies against the original request and photo. This vote can spend up to $0.13 with Opus. If unavailable, the study with the lowest measured error wins. The designer receives the selected dimensions, views and corrections alongside the original evidence.
+Inspect `body-study/search.json` for the trials and each numbered folder for the reference angle and side view. When the budget allows, the selection model compares three distinct studies against the original request and photo. This vote can spend up to $0.13 with Opus. If unavailable, the study with the lowest measured error wins. The designer receives the selected dimensions, views and corrections alongside the original evidence.
 
 For passenger studies with `preserve` enabled, the system saves masks from the photo direction, side, top, front and rear before drafting. A detailed candidate needs at least 96.5% intersection over union with each selected mask and can lose at most 1.5 percentage points of overlap with the original photo trace. The measured axle spacing and windshield angle must match within 0.1 stud and 0.1 degree respectively. All four tires must be the selected type. This leaves room for mirrors, lighting, molding and other small details. The system skips the automatic cabin height change in this mode. The designer may still propose alternatives that fit the same outline. Older studies without saved masks remain advisory.
 

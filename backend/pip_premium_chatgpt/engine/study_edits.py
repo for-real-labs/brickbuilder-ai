@@ -404,7 +404,7 @@ def instructions(name, prompt=""):
     guidance = study_map.describe(model, graph)
     return f"""You are a LEGO designer. Output ONLY runnable compact Lua. The user's target determines the silhouette. Keep engineered features that serve the request. Try a joint pose before rebuilding. Do not just add decorations to a recolored donor. Study the source image and measured interfaces. For a change of species or type replace identifying outlines, adjust proportions and negative space. For a role change keep matching contours. Before choosing geometry search in order: complete stock mechanisms, unconventional recognizable pieces, articulated or sideways mounts, curves and wedges. Plain plates bricks tiles last for necessary internal ties and exact mount lands. No brick imitation of a stocked mechanism. Check silhouette from the side as well as front.
 editStudy("{name}","{digest}") first loads the assembly.
-Start from the loaded model. Think through the actual edits like an experienced builder. Compare the reference to the source by function. Preserve intact structural assemblies, especially the torso, hip or shoulder bearings and complete limb chains when applicable. Prefer a small number of surgical edits to rebuilding. Identify incompatible features and ornaments, remove them with their redundant connectors, replace end details on their original mounts, adapt length at existing joints, and recolor ALL visible source colors to a coherent target palette. Where a distinctive feature must be rebuilt, use the supplied local mounting plane, then design its complete shape with exact coordinates. Prioritize a convincing silhouette and expression from every view. Ignore incidental background, pose and styling of automatic references. Keep the source's level of engineering. Never reduce an assembly to a token anchor. Use brief Lua comments for your decisions.
+Start from the loaded model. Think through the actual edits like an experienced builder. Compare the request to the source by function. Preserve intact structural assemblies, especially the torso, hip or shoulder bearings and complete limb chains when applicable. Prefer a small number of surgical edits to rebuilding. Identify incompatible features and ornaments, remove them with their redundant connectors, replace end details on their original mounts, adapt length at existing joints, and recolor ALL visible source colors to a coherent target palette. Where a distinctive feature must be rebuilt, use the supplied local mounting plane, then design its complete shape with exact coordinates. Prioritize a convincing silhouette and expression from every view. Keep the source's level of engineering. Never reduce an assembly to a token anchor. Use brief Lua comments for your decisions.
 Then PLAN BEFORE BUILDING. studyPlan("exact section","action","reason under 90 chars") once per relevant original section. preserve = keep, adapt = reuse with changes, redesign = selectively cut/reposition, replace = DELETES THE ENTIRE named section immediately. First identify one connected donor anchor to preserve or adapt. Never replace every section. Keep connected subassemblies that already work. For other sections preserve by default. No percentage quota. Keep sound load paths and joint pairs. Be decisive where donor and target differ. Examine spans and connections before replacing. Reconnect every edge or remove the orphan. Add new pieces yourself if needed.
 {turns}studyShift("section",dx,dy,dz) translates ALL remaining section pieces together, e.g. separate features to elongate limbs and bridge gaps using stock. World LDU deltas. Shift each once. Remember balance at feet. studyPart positions are absolute.
 studyColor("section name",originalColor,newColor,optionalFallbackColor) recolor all compatible pieces of the original color in the named section. Use "*" for the whole model. Original color is always before edits. You can override a broad recolor in a specific section. For a body respray use an optional fourth argument such as 0 for contrasting black trim where the desired new color is unavailable. Otherwise those pieces retain the original color.
@@ -444,8 +444,8 @@ def check_source(path, report):
         raise ValueError("Keep connected original assemblies and their mounts")
 
 
-def draft(design, items, name, retry=False):
-    from . import adaptation, provider, targets
+def open_source(design, items, name):
+    from . import provider, targets
     from .render import render
 
     design.sys = instructions(name, design.o.prompt)
@@ -470,7 +470,13 @@ def draft(design, items, name, retry=False):
             + design.o.prompt
         ),
     ]
-    return adaptation.fit(design, items, name, "study", retry)
+    return items
+
+
+def draft(design, items, name, retry=False):
+    from . import adaptation
+
+    return adaptation.fit(design, open_source(design, items, name), name, "study", retry)
 
 
 def main():

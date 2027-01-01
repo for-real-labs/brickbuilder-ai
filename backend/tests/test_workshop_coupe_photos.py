@@ -81,7 +81,7 @@ def test_lookup_can_be_disabled_even_when_body_study_runs(tmp_path, monkeypatch)
         folder / "decision.json",
         {"layout": "coupe", "choice": 1, "config": {"span": 26, "shift": 0}},
     )
-    for image in ("angle", "side", "overlay"):
+    for image in ("angle", "side"):
         Image.new("RGB", (64, 64)).save(folder / "1" / f"{image}.png")
     monkeypatch.setattr(coupe_examples, "evidence", lambda *_: pytest.fail("Unexpected lookup"))
     assert body_study.evidence(SimpleNamespace(path=tmp_path, lookup=False))
@@ -237,3 +237,19 @@ def test_invalid_header_collides_before_any_candidate_is_exported():
         interpret(
             'local c=roadFrame(0,0,25,4,0,0,0,"sport") coupePanels(c,{rake=44, header="deep"})'
         )
+
+def test_vehicle_fit_keeps_wheel_geometry_without_review_overlay(tmp_path):
+    source = (ROOT / "examples" / next(iter(coupe_examples.LIBRARY))).read_text()
+    parts = construct(source, repair=False).parts
+    obs = measured_target(parts)
+    folder = tmp_path / "body-study"
+    folder.mkdir()
+    write_json(folder / "search.json", {"observations": obs})
+    write_json(
+        folder / "decision.json",
+        {"reference": "target.jpg", "config": {}, "iou": 0.9},
+    )
+    report = body_study.check_build(tmp_path, parts)
+    assert report["built"]["span"] > 0
+    assert report["angle"] == [65, 9]
+    assert not list(tmp_path.rglob("*.png"))
