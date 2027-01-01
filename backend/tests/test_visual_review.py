@@ -56,3 +56,45 @@ def test_one_upload_failure_keeps_the_notes_and_marks_the_missing_view(tmp_path)
     saved=asyncio.run(archive_review(store,"job",tmp_path))
     assert saved["missing_images"]==1 and saved["images"]==[{"unavailable": True}]
     assert saved["techniques"][0]["why"]=="Tight opening"
+
+
+def test_version_history_survives_archive_without_raw_output(tmp_path):
+    from pip_premium_chatgpt.engine import notes
+
+    def save(name, value):
+        (tmp_path / name).write_text(json.dumps(value))
+
+    save("attempt.json", {"selected": "v1", "variants": {"v1": {}, "v2": {}, "v3": {}}})
+    save("design-notes.json", ["Start with wheels", "v2 interferes with steering"])
+    save("selection.json", {"v2": {"note": "Fender touches wheel", "debug": "SECRET"}})
+    save("studio-result.json", {"requested": "v1"})
+    save("tool-log.json", [
+        {"turn": 1, "tool": "notes", "result": "Saved"},
+        {"turn": 1, "tool": "edit_script", "result": "SECRET"},
+        {"turn": 1, "tool": "run_script", "version": "v1"},
+        {"turn": 2, "tool": "fit_section", "result": "Applied wheel 2 swivel demo:abc. Run and check connections before accepting."},
+        {"turn": 2, "tool": "run_script", "version": "v2"},
+        {"turn": 2, "tool": "view_image", "version": "v2", "result": "front side"},
+        {"turn": 3, "tool": "notes", "version": "v2", "result": "Saved"},
+        {"turn": 3, "tool": "read_script", "version": "v2", "target": "v1", "result": "SECRET"},
+        {"turn": 3, "tool": "finish_model", "version": "v2"},
+    ])
+    for version in ("v1", "v2"):
+        (tmp_path / version).mkdir()
+        (tmp_path / version / "angle.png").write_bytes(b"\x89PNG\r\n\x1a\n" + version.encode())
+    notes.save(tmp_path)
+    store = Mock()
+    result = asyncio.run(archive_review(store, "job", tmp_path))
+    assert "SECRET" not in str(result)
+    history = result["tool_history"]
+    assert len(history) == 9 and history[-1]["version"] == "v1"
+    assert history[7]["target"] == "v1"
+    assert history[0]["decision"] == "Start with wheels"
+    assert history[3]["fit"] == "wheel 2 swivel demo:abc"
+    assert history[6]["decision"] == "v2 interferes with steering"
+    trial = result["candidates"]["v2"]
+    assert trial["tool_indices"] == [3, 4, 5, 6, 7]
+    assert trial["review"] == "Fender touches wheel"
+    image = result["images"][trial["image_indices"][0]]
+    assert image["views"] == ["v2/angle.png"] and "/review-image/job/" in image["link"]
+    assert result["candidates"]["v3"]["image_indices"] == []

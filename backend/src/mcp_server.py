@@ -195,7 +195,7 @@ def _build_notes(row: dict) -> dict:
         "version", "subject", "selected", "targets", "example", "sections", "catalog_by_target",
         "construction_studies", "revision_studies", "geometry", "techniques", "offered",
         "checks", "part_gaps", "candidates", "reviews", "final_review", "verified_applications", "stop",
-        "images", "missing_images", "mechanism_decisions", "bearing_plan", "reserved_bearings", "section_plan", "section_fits",
+        "tool_history", "images", "missing_images", "mechanism_decisions", "bearing_plan", "reserved_bearings", "section_plan", "section_fits",
     )
     result = {key: notes[key] for key in fields if key in notes}
     retrieval = notes.get("retrieval")
@@ -322,7 +322,7 @@ def create_mcp_server(settings: McpSettings) -> FastMCP:
         the preview image, brick count, LDraw download and parts-list CSV. No generation or credit charge.
         The model URL links to the interactive 3D viewer, editing and instructions.
         Optional include_build_notes returns the owner's saved examples, sections, techniques,
-        review decisions and evidence links when available.
+        per-version decisions, tool history and evidence links when available.
         """
         try:
             row = await generation_storage.get_generation(str(generation_id))

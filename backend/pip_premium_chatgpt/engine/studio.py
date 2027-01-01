@@ -425,6 +425,14 @@ class Workspace:
                     "tool": tool,
                     "version": self.current,
                     "result": result[:700] if isinstance(result, str) else args[:100],
+                    **(
+                        {"target": args[:120]}
+                        if tool in {
+                            "find_examples", "extract_assembly", "find_parts",
+                            "render_model", "read_script", "restore", "run_script",
+                        } and args
+                        else {}
+                    ),
                 }
             )
             blocks.extend(

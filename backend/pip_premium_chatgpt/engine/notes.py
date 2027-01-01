@@ -51,6 +51,16 @@ def pictures(root):
         for file in sorted((root / folder).glob("*")):
             if file.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
                 add(file, file.relative_to(root).as_posix(), None)
+    # A failed or last-turn candidate may never have reached another model call.
+    if (root / "tool-log.json").is_file():
+        covered = {view for row in index.values() for view in row["views"]}
+        for version in read(root / "attempt.json").get("variants", {}):
+            if not re.fullmatch(r"v[0-9]+", version):
+                continue
+            if not any(view.startswith(version + "/") for view in covered):
+                file = root / version / "angle.png"
+                if file.is_file():
+                    add(file, f"{version}/angle.png", None)
     return index, files, missing
 
 
@@ -423,6 +433,72 @@ def describe(root):
     return {k: v for k, v in notes.items() if v not in ("", {}, [], None)}
 
 
+def workshop_history(root, notes):
+    """Index bounded, owner-facing decisions without copying program or tool output."""
+    calls = read(root / "tool-log.json")
+    if not isinstance(calls, list) or not calls:
+        return
+    decisions = iter(read(root / "design-notes.json") or [])
+    candidates = notes["candidates"]
+    ballot = read(root / "selection.json")
+    history = []
+    pending = []
+    for row in calls:
+        tool = row["tool"]
+        result = row.get("result", "")
+        version = row.get("version")
+        entry = keep(row, "turn", "tool")
+        if result.startswith("Error:"):
+            entry["failed"] = True
+            if tool in {"edit_script", "fit_section"}:
+                for previous in pending:
+                    previous["reverted"] = True
+                pending.clear()
+        elif row.get("target") and re.fullmatch(r"[\w :.,+-]{1,120}", row["target"]):
+            entry["target"] = row["target"]
+        elif tool == "notes":
+            if decision := next(decisions, ""):
+                entry["decision"] = decision[:800]
+        elif tool == "fit_section":
+            # Successful fit results contain only the section, anchors and donor.
+            match = re.fullmatch(
+                r"(?:Applied|Appended) ([\w: .-]{1,320})\. Run and check connections before accepting\.",
+                result,
+            )
+            if match:
+                entry["fit"] = match[1]
+        elif tool == "view_image":
+            entry["views"] = [
+                v for v in result.split() if v in {"front", "rear", "angle", "side", "custom"}
+            ]
+        if tool == "finish_model" and not entry.get("failed"):
+            version = read(root / "studio-result.json").get("requested") or version
+        if version in candidates:
+            entry["version"] = version
+            if tool == "run_script":
+                entry["valid"] = candidates[version].get("valid")
+                for previous in pending:
+                    previous["version"] = version
+                pending.clear()
+            elif tool == "restore":
+                pending.clear()
+        elif tool in {"edit_script", "fit_section", "notes"} and not entry.get("failed"):
+            pending.append(entry)
+        history.append(entry)
+
+    notes["tool_history"] = history
+    for version, candidate in candidates.items():
+        candidate["tool_indices"] = [
+            i for i, call in enumerate(history) if call.get("version") == version
+        ]
+        candidate["image_indices"] = [
+            i for i, image in enumerate(notes["images"])
+            if any(view.startswith(version + "/") for view in image["views"])
+        ]
+        if verdict := ballot.get(version, {}).get("note"):
+            candidate["review"] = verdict[:800]
+
+
 def save(root):
     root = Path(root)
     notes = describe(root)
@@ -433,6 +509,7 @@ def save(root):
     ]
     if missing:
         notes["missing_images"] = missing
+    workshop_history(root, notes)
     write_json(root / "build-notes.json", notes)
     if used := notes.get("verified_applications"):
         from .experience import remember
