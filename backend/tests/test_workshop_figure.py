@@ -552,7 +552,10 @@ def test_no_rig_for_other_studies_or_changed_order(tmp_path):
 
 
 @geometry
-def test_workshop_sends_compatible_study_on_first_draft(tmp_path, monkeypatch):
+def test_workshop_sends_compatible_study_when_direct_edit_unavailable(tmp_path, monkeypatch):
+    from pip_premium_chatgpt.engine import study_edits
+
+    monkeypatch.setattr(study_edits, "select", lambda d: None)
     from pip_premium_chatgpt.engine import body_study, designer, targets
 
     monkeypatch.setattr(targets, "prepare", lambda d: None)

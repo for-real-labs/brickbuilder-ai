@@ -237,16 +237,6 @@ def checklist(d, study=None, focus=None):
     if not d.target:
         return []
     items = [api.say(GUIDANCE + "\n" + json.dumps(d.target, ensure_ascii=False))]
-    if d.outlines:
-        items.append(
-            api.say(
-                "Original approximate silhouette(s) in screen coordinates. Width = 100, y down "
-                "with equal scale. Yaw 0 is front, +90 has front at screen right. Positive "
-                "elevation looks down. Plan actual rise, spans, overhangs and openings in studs "
-                "and plates (1 stud high = 2.5 plates). An inferred outline is optional. "
-                "Exclude the setting. Keep the subject facing +z.\n" + json.dumps(d.outlines)
-            )
-        )
     if d.o.strategy == "G" and getattr(d, "feature_plan", None):
         from . import study_plan
 
@@ -317,7 +307,6 @@ def restore(d):
     record = json.loads(path.read_text())
     d.examples = record.get("examples", [])
     d.target = record["features"]
-    d.outlines = record.get("outlines", [])
     d.surfaces = record.get("surfaces", [])
     d.prepared = True
     if d.lookup and (d.path / "feature-studies.json").is_file():
@@ -393,9 +382,9 @@ def prepare(d):
         data["system"] += (
             "\nUse the road vehicle fields below ONLY when the photograph shows a road car.\n"
         )
-    if car:
-        data["system"] += CAR_LANDMARKS
-    data["system"] += silhouette.PLAN + part_advisor.PLAN
+    if car and o.photos:
+        data["system"] += CAR_LANDMARKS + silhouette.VEHICLE_PLAN
+    data["system"] += part_advisor.PLAN
     for i, p in enumerate(o.photos):
         content = Path(p).read_bytes()
         saved = Path("inputs") / f"original-{i + 1}{Path(p).suffix}"
@@ -431,10 +420,12 @@ def prepare(d):
         d.target = read_features(raw.get("features"), o.photos, d.examples)
         if not d.target:
             raise ValueError("Empty target list")
-        d.outlines = silhouette.parse(raw.get("outlines"), data["photos"], [], [])
-        if car and isinstance(raw.get("vehicle"), dict):
-            data["vehicle"] = raw["vehicle"]
-            d.photo_vehicle(raw["vehicle"])
+        vehicle = raw.get("vehicle")
+        if car and o.photos and isinstance(vehicle, dict):
+            data["vehicle"] = vehicle
+            if vehicle.get("layout") in ("passenger", "coupe"):
+                data["outlines"] = silhouette.parse_vehicle(raw.get("outlines"), data["photos"])
+            d.photo_vehicle(vehicle)
         d.surfaces = part_advisor.parse(raw.get("surfaces"), o.prompt)
     except (api.BudgetError, api.ProviderError, ValueError) as exc:
         d.examples = []
@@ -452,7 +443,7 @@ def prepare(d):
     data["examples"] = d.examples
     write_json(
         d.path / "target.json",
-        dict(**data, features=d.target, outlines=d.outlines, surfaces=d.surfaces),
+        dict(**data, features=d.target, surfaces=d.surfaces),
     )
     from .features import refresh
 

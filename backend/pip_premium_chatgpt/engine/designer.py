@@ -120,7 +120,6 @@ class Design:
         self.path = RUNS / opts.run
         self.ctx = []
         self.target = []
-        self.outlines = []
         self.surfaces = []
         self.examples = []
         self.lookup = lookup

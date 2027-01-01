@@ -92,7 +92,6 @@ def summary(design, records, chosen, draft, seconds, errors, *, size=1200):
                 "weak_links",
                 "stability_margin_ldu",
                 "changes",
-                "outline",
                 "body_study",
                 "invention",
             )

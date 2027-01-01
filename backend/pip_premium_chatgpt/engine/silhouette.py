@@ -1,15 +1,13 @@
-"""Compare an independent outline with a projection of the constructed part meshes."""
+"""Internal projection measurements for the photo-based road vehicle fitter."""
 
 import math
 
-PLAN = """
-Include "outlines" in the JSON. Trace the MAIN SUBJECT ALONE, excluding background, plinth,
-terrain and scenic accessories. Include attached projections, roof overhangs, wheels, legs,
-external supports etc. Continue behind small occluders. Trace one best image, at most two if
-they give different useful views. Use the actual perspective of each image. Use only uploaded photos.
-Without an adequate image, give a conceptual orthographic profile consistent
-with the brief, marked inference, or [] if ambiguous. Each outline is an object with
-"source":"photo" or "inference", "image":1-based image number (0 if inferred),
+VEHICLE_PLAN = """
+Only for a passenger car or coupe in an uploaded photo, provide "outlines" with
+one entry for the same photo as the vehicle landmarks. For every other subject
+omit this field. Trace only the car including wheels, excluding scenery. Use the
+photo perspective. Skip the trace if the view is ambiguous. Use these fields:
+"source":"photo", "image":1-based uploaded photo number,
 "yaw":degrees (0 straight front, +90 side with nose/front pointing RIGHT on screen, -90 with
 front pointing LEFT, 180 rear), "elevation":degrees (0 level, positive looking down),
 "confidence":"high" or "medium" or "low", "points":[[x,y],...].
@@ -47,7 +45,7 @@ def _simple(points):
     return True
 
 
-def parse(rows, photos, candidates, selected):
+def parse_vehicle(rows, photos):
     """Only evidence from retained images is allowed to influence selection."""
     result = []
     if not isinstance(rows, list):
@@ -64,13 +62,6 @@ def parse(rows, photos, candidates, selected):
             continue
         if source == "photo" and 1 <= idx <= len(photos):
             file = photos[idx - 1]["file"]
-        elif source == "subject" and not photos and 1 <= idx <= len(candidates):
-            ref = candidates[idx - 1]
-            if ref not in selected or ref["role"] != "subject":
-                continue
-            file = ref["file"]
-        elif source == "inference" and idx == 0:
-            file = None
         else:
             continue
         yaw, el = row.get("yaw"), row.get("elevation")
@@ -178,7 +169,7 @@ def body_mask(parts, angle, size=448):
     return _normalize(np.asarray(img.getchannel("A")) > 0, size)[0]
 
 
-def compare(parts, trace, output=None, *, size=448):
+def compare(parts, trace, *, size=448):
     """Rasterize CAD at the frozen camera angle. Measure against the original trace."""
     import numpy as np
     from PIL import Image, ImageDraw
@@ -196,92 +187,16 @@ def compare(parts, trace, output=None, *, size=448):
     actual, measured = _normalize(np.asarray(img.getchannel("A")) > 0, size)
     union = (target | actual).sum()
     iou = round(float((target & actual).sum() / union), 4)
-    # Both guides share one coordinate frame. The colors encode mask membership.
-    palette = np.array([[245, 247, 247], [5, 143, 150], [220, 94, 32], [38, 58, 65]], np.uint8)
-    if output is not None:
-        Image.fromarray(palette[target.astype(int) + 2 * actual.astype(int)]).save(output)
     return {
         "source": trace["source"],
         "file": trace["file"],
         "confidence": trace["confidence"],
         "angle": list(angle),
-        "overlay": output.name if output is not None else None,
         "iou": iou,
         "target_height_per_width": round(ratio, 3),
         "actual_height_per_width": round(measured, 3),
-        "missing_fraction": round(float((target & ~actual).sum() / union), 4),
-        "extra_fraction": round(float((actual & ~target).sum() / union), 4),
         "target_y": _envelope(target, 0),
         "actual_y": _envelope(actual, 0),
         "target_x": _envelope(target, 1),
         "actual_x": _envelope(actual, 1),
-    }
-
-
-def measure(parts, traces, folder):
-    from .paths import write_json
-
-    main = subject(parts)
-    results = []
-    if main:
-        for i, trace in enumerate(traces, 1):
-            results.append(compare(main, trace, folder / f"outline-{i}.png"))
-    report = {"subject_parts": len(main), "omitted": len(parts) - len(main), "views": results}
-    write_json(folder / "outlines.json", report)
-    return report
-
-
-def evidence(folder):
-    import json
-
-    from .provider import image_block, say
-
-    path = folder / "outlines.json"
-    if not path.exists():
-        return []
-    result = []
-    pose = folder / "photo-angle.png"
-    if pose.is_file():
-        result.extend(
-            [
-                say(
-                    "Same build from the estimated photo direction with a perspective lens. "
-                    "Check visible junctions and feature proportions against the original."
-                ),
-                image_block(pose, 820),
-            ]
-        )
-    for row in json.loads(path.read_text())["views"]:
-        y, x = row["angle"]
-        result.append(
-            say(
-                f"Measured subject silhouette at yaw {y}, elevation {x}. "
-                "Dark = shared, teal = missing mass, orange = excess. Centered with uniform "
-                "scale. Compare against the actual images. Perspective and approximate traces "
-                "can mislead. Ignore discrepancies unsupported by the original. "
-                f"Source {row['source']}, confidence {row['confidence']}. "
-                f"Overlap {row['iou']:.1%}. Height/width target {row['target_height_per_width']}, "
-                f"built {row['actual_height_per_width']}. "
-                "Top/bottom at 10,30,50,70,90% across, in % of width from top: "
-                f"target {row['target_y']}, built {row['actual_y']}. "
-                "Correct the profile through part geometry before adding detail."
-            )
-        )
-        result.append(image_block(folder / row["overlay"], 448))
-    return result
-
-
-def score(rows):
-    """Soft signal only. No scoring for inferred, untrusted or uncertain profiles."""
-    usable = []
-    for row in rows:
-        trust = {"photo": 1, "subject": 0.5}.get(row["source"], 0)
-        trust *= {"high": 1, "medium": 0.5}.get(row["confidence"], 0)
-        if trust:
-            usable.append((row["iou"], trust))
-    if not usable:
-        return None
-    return {
-        "overlap": round(sum(i * t for i, t in usable) / sum(t for i, t in usable), 4),
-        "weight": 0.25 * max(t for i, t in usable),
     }
