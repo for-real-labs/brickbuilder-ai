@@ -48,6 +48,11 @@ candidate FIRST, including its focal features, distinctive proportions, finished
 tips and a deliberate color scheme. Remove conflicting details across the whole
 source. Preserve depth and expressive shaping. Avoid leaving temporary stubs.
 In your first turn aim for @notes, @edit_script, @run_script and @view_image rear side.
+For an editable study, mark a section adapt if ANY original detail might be
+removed, even if the structural core stays. Preserve means zero removals.
+Keep both sides of each joint, or remove the entire conflicting pair. Track
+small attached trims when cutting supports. On failure, repair the listed
+sites only. Do not start a second redesign until this edit passes.
 Use small local edits for fit failures. Keep complete candidates as checkpoints.
 A passing fit only confirms mechanics. Inspect the actual renders from more than
 one direction. Check for donor-only features, repeated or missing appendages,
@@ -71,7 +76,9 @@ def commands(text):
 
 
 def edit(source, change):
-    old, sep, new = change.partition("\n>>>\n")
+    old, sep, new = (change + "\n" if change.endswith("\n>>>") else change).partition(
+        "\n>>>\n"
+    )
     if sep:
         if not old or source.count(old) != 1:
             raise ValueError("Patch must match once. Read the current script.")
@@ -110,6 +117,34 @@ def inspect_assembly(query):
         f"{name} {digest} sections {dict(counts)}. First 32 placements:\n"
         + "\n".join(rows[:32])
     )
+
+
+def cut_neighbors(meta, issues):
+    """Identify removed supports next to disconnected original placements."""
+    loose = {
+        i
+        for row in issues
+        if row[0] == "disconnected"
+        for i in row[1:]
+        if type(i) is int
+    }
+    if not loose or not meta.get("removed"):
+        return ""
+    removed = set(meta["removed"])
+    graph, _ = study_edits.interfaces(meta["source"], meta["ordered_sha256"])
+    kept = [i for i in range(1, meta["original"] + 1) if i not in removed]
+    cuts = {}
+    for index in sorted(loose):
+        if 0 <= index < len(kept):
+            source = kept[index]
+            lost = sorted({j + 1 for j in graph[source - 1]} & removed)
+            if lost:
+                cuts[source] = lost[:6]
+                if len(cuts) == 10:
+                    break
+    if not cuts:
+        return ""
+    return f"\nLoose source ID -> removed original neighbors: {cuts}. Restore support or remove orphan trim."
 
 
 class Workspace:
@@ -173,6 +208,7 @@ class Workspace:
         msg = f"{key} eligible={self.verified(key)} {result} errors={issues}"[:1700]
         if self.drafts[key] and info.get("study_adaptation") and not self.verified(key):
             msg += "\n" + adaptation.problem_sites(self.drafts[key], issues)
+            msg += cut_neighbors(info["study_adaptation"], issues)
         return msg
 
     def run(self, probe=False):

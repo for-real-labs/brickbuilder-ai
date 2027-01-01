@@ -150,3 +150,13 @@ def test_workspace_probes_recovery_and_identical_script_reuse(tmp_path, monkeypa
     with pytest.raises(ValueError):
         w.invoke("restore", "../invalid")
     assert w.code == "complete"
+
+
+def test_delete_patch_and_lost_neighbors(monkeypatch):
+    assert studio.edit("a()\nb()", "b()\n>>>") == "a()\n"
+    monkeypatch.setattr(
+        studio.study_edits, "interfaces", lambda *_: ([{1}, {0, 2}, {1}], [])
+    )
+    meta = dict(source="x", ordered_sha256="test", original=3, removed=[2])
+    assert "{3: [2]}" in studio.cut_neighbors(meta, [["disconnected", 1, 2]])
+    assert studio.cut_neighbors(meta, [["disconnected", 2]]) == ""
