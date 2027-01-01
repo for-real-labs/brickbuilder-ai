@@ -7,7 +7,9 @@ import pytest
 from pip_premium_chatgpt.engine import designer, pipeline, provider, studio
 from pip_premium_chatgpt.engine.paths import LIB
 
-geometry = pytest.mark.skipif(not (LIB / "parts/3001.dat").is_file(), reason="Needs LDraw")
+geometry = pytest.mark.skipif(
+    not (LIB / "parts/3001.dat").is_file(), reason="Needs LDraw"
+)
 
 
 @geometry
@@ -113,3 +115,83 @@ def test_edits_wait_for_actual_feedback_and_final_pending_script_is_checked(
     monkeypatch.setattr(d, "call", respond)
     assert pipeline.generate(d) == "v2"
     assert versions == ["first()", "last()"]
+
+
+def test_workspace_probes_recovery_and_identical_script_reuse(tmp_path, monkeypatch):
+    built = []
+
+    def stage(path, name, code):
+        built.append(code)
+        (path / name).mkdir()
+        (path / name / "design.lua").write_text(code)
+        return None, {"valid": code != "broken", "exportable": True}
+
+    monkeypatch.setattr(studio.review, "stage", stage)
+    w = studio.Workspace(SimpleNamespace(path=tmp_path))
+    w.invoke("edit_script", "support")
+    w.invoke("run_script", "probe")
+    assert not w.candidates()
+    with pytest.raises(ValueError, match="Probe"):
+        w.invoke("finish_model", "v1")
+    for src in ("complete", "broken"):
+        w.invoke("edit_script", src)
+        w.invoke("run_script", "")
+    assert w.candidates() == ["v2"]
+    w.invoke("restore", "v2")
+    assert w.code == "complete"
+    w.invoke("edit_script", "complete")
+    w.invoke("run_script", "")
+    assert len(built) == 3 and w.current == "v2"
+    w.batch(
+        "@edit_script\npartial\n@edit_script\nmissing\n>>>\nsomething\n@run_script", 2
+    )
+    assert w.code == "complete" and w.current == "v2"
+    assert (tmp_path / "working.lua").read_text() == "complete"
+    with pytest.raises(ValueError):
+        w.invoke("restore", "../invalid")
+    assert w.code == "complete"
+
+
+def test_delete_patch_and_lost_neighbors(monkeypatch):
+    assert studio.edit("a()\nb()", "b()\n>>>") == "a()\n"
+    monkeypatch.setattr(
+        studio.study_edits, "interfaces", lambda *_: ([{1}, {0, 2}, {1}], [])
+    )
+    meta = {"source": "x", "ordered_sha256": "test", "original": 3, "removed": [2]}
+    assert "{3: [2]}" in studio.cut_neighbors(meta, [["disconnected", 1, 2]])
+    assert studio.cut_neighbors(meta, [["disconnected", 2]]) == ""
+
+
+def test_repeated_compile_failure_restores_last_good_script(tmp_path, monkeypatch):
+    def stage(path, key, code):
+        (path / key).mkdir()
+        (path / key / "design.lua").write_text(code)
+        if code == "complete()":
+            return None, {"valid": True, "exportable": True}
+        return None, {"valid": False, "errors": [["compile", "Bad transform"]]}
+
+    monkeypatch.setattr(studio.review, "stage", stage)
+    w = studio.Workspace(SimpleNamespace(path=tmp_path))
+    for turn, code in enumerate(("complete()", "bad()", "retry()"), 1):
+        blocks = w.batch(f"@edit_script\n{code}\n@run_script", turn)
+    assert "Automatically restored v1" in str(blocks)
+    assert w.current == "v1" and w.code == "complete()"
+    assert w.invoke("read_script", "v3") == "retry()"
+    assert w.candidates() == ["v1"]
+    assert w.recoveries == [{"turn": 3, "failed": "v3", "restored": "v1"}]
+
+
+def test_study_retention_is_descriptive(tmp_path):
+    w = studio.Workspace(SimpleNamespace(path=tmp_path))
+    w.current = "v1"
+    w.records["v1"] = {
+        "valid": True,
+        "exportable": True,
+        "study_adaptation": {
+            "section_plan": {"boom": {"retained": 15, "removed": 0}},
+        },
+    }
+    assert "15/15" in w.progress()
+    assert "not edit targets" in w.progress()
+    assert "Keep compatible chains intact" in studio.TOOLS
+    assert "remove the excess segments" not in studio.TOOLS

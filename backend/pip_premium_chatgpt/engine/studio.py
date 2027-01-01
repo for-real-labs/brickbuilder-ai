@@ -33,19 +33,38 @@ The text after a command up to the next @ line is its argument. No JSON required
 @read_script optional previous version such as v1
 @edit_script followed by complete Lua on subsequent lines; or replace one unique
 literal block by giving old text, a line containing only >>>, then replacement text
-@run_script compile current script in the sandbox, test fit, cache standard renders
+@restore v2 restore an earlier version exactly, then patch or inspect it
+@run_script compile a complete candidate, check assembly and cache standard renders
+@run_script probe test a partial construction, excluded from final selection
 @check_connections inspect current connections and errors
 @validate_assembly check replay and physical eligibility
 @render_model optional yaw elevation in degrees for an extra camera
 @view_image one or more of front rear side angle custom
 @finish_model optional verified version such as v1
 
-The selected assembly is already loaded when provided. Reuse its connected structure.
-Write @notes then @edit_script and executable Lua, @run_script and @view_image rear side
-in your first batch if you have enough information. Inspect renders, check the build and
-decide what to do next. Fix reported issues in place. You can request another view or
-inspect catalog parts. Keep edits concise. Finish a convincing, verified version before
-the budget expires. A failed edit does not erase an earlier verified version.
+The selected assembly is already loaded when provided. Keep its working joints.
+Record in @notes which assemblies suit the request and which joints to keep.
+Keep compatible chains intact, including their length and working connections.
+Judge the result from several angles. Change an assembly only for a specific
+need such as an explicit request, a fit problem or a missing function.
+Record the identity features you need in @notes. Build a complete, recognizable
+candidate FIRST, including its focal features, distinctive proportions, finished
+tips and a deliberate color scheme. Preserve depth and expressive shaping. Avoid leaving temporary stubs.
+In your first turn aim for @notes, @edit_script, @run_script and @view_image rear side.
+For an editable study, mark a section adapt if ANY original detail might be
+removed, even if the structural core stays. Preserve means zero removals.
+Keep both sides of each joint, or remove the entire conflicting pair. Track
+small attached trims when cutting supports. On failure, repair the listed
+sites only. Do not start a second redesign until this edit passes.
+Use small local edits for fit failures. Keep complete candidates as checkpoints.
+A passing fit only confirms mechanics. Inspect the actual renders from more than
+one direction. Check for missing requested features, accidental duplicates,
+unintended exposed hardware, stray colors, and awkward joins between new and
+inherited shapes. If you see a specific weakness, refine it on the best checkpoint.
+Avoid replacing a good assembly for a minor detail. Preserve the gains between
+versions. If a later idea fails, use @restore instead of recreating the whole program.
+Use probes only for necessary isolation. Return to a complete build immediately.
+Finish your strongest complete candidate before the remaining budget runs out.
 """
 CALL = re.compile(r"^@([a-z_]+)\b", re.MULTILINE)
 
@@ -60,7 +79,9 @@ def commands(text):
 
 
 def edit(source, change):
-    old, sep, new = change.partition("\n>>>\n")
+    old, sep, new = (change + "\n" if change.endswith("\n>>>") else change).partition(
+        "\n>>>\n"
+    )
     if sep:
         if not old or source.count(old) != 1:
             raise ValueError("Patch must match once. Read the current script.")
@@ -101,6 +122,34 @@ def inspect_assembly(query):
     )
 
 
+def cut_neighbors(meta, issues):
+    """Identify removed supports next to disconnected original placements."""
+    loose = {
+        i
+        for row in issues
+        if row[0] == "disconnected"
+        for i in row[1:]
+        if type(i) is int
+    }
+    if not loose or not meta.get("removed"):
+        return ""
+    removed = set(meta["removed"])
+    graph, _ = study_edits.interfaces(meta["source"], meta["ordered_sha256"])
+    kept = [i for i in range(1, meta["original"] + 1) if i not in removed]
+    cuts = {}
+    for index in sorted(loose):
+        if 0 <= index < len(kept):
+            source = kept[index]
+            lost = sorted({j + 1 for j in graph[source - 1]} & removed)
+            if lost:
+                cuts[source] = lost[:6]
+                if len(cuts) == 10:
+                    break
+    if not cuts:
+        return ""
+    return f"\nLoose source ID -> removed original neighbors: {cuts}. Restore support or remove orphan trim."
+
+
 class Workspace:
     def __init__(self, design):
         self.design = design
@@ -113,9 +162,65 @@ class Workspace:
         self.notes = []
         self.log = []
         self.seen = set()
+        self.probes = set()
+        self.saved = {}
+        self.checkpoint = None
+        self.last_error = None
+        self.recoveries = []
+
+    def recover(self, turn):
+        """Return to the last good branch after the same compile error twice."""
+        key = self.current
+        if not key or key in self.probes:
+            return
+        if self.verified(key):
+            self.checkpoint = key
+            self.last_error = None
+            return
+        errors = self.records[key].get("errors") or []
+        failure = errors[0] if errors and errors[0][0] == "compile" else None
+        repeat = failure and failure == self.last_error
+        self.last_error = failure
+        if not repeat or not self.checkpoint:
+            return
+        self.invoke("restore", self.checkpoint)
+        self.last_error = None
+        self.recoveries.append({"turn": turn, "failed": key, "restored": self.current})
+        return (
+            f"Repeated compile failure. Automatically restored {self.current}. "
+            f"Failed script {key} is archived. Read the restored script, then try a "
+            "different, smaller change or finish if already complete."
+        )
 
     def verified(self, key):
         return key in self.records and review.eligible(self.records[key])
+
+    def candidates(self):
+        return [k for k in self.records if k not in self.probes and self.verified(k)]
+
+    def progress(self):
+        candidates = self.candidates()
+        text = f"Working version: {self.current or 'unbuilt'}. Verified candidates: {candidates}."
+        if not self.current:
+            return text
+        record = self.records[self.current]
+        if self.current in self.probes:
+            return text + " Partial probe. Complete the model before submitting."
+        if self.current not in candidates:
+            if candidates:
+                return text + " Repair locally or restore a verified candidate."
+            return text + " Prioritize a complete verified version now."
+        meta = record.get("study_adaptation", {})
+        sections = meta.get("section_plan", {})
+        retained = {
+            name: f"{row['retained']}/{row['retained'] + row['removed']}"
+            for name, row in sections.items()
+        }
+        return (
+            text + f" Retained/original per section: {retained}. "
+            f"Added {len(meta.get('added', []))} placements. Check requested features "
+            "and working connections. Retention counts are descriptive, not edit targets."
+        )
 
     def status(self):
         key = self.current
@@ -136,16 +241,23 @@ class Workspace:
         msg = f"{key} eligible={self.verified(key)} {result} errors={issues}"[:1700]
         if self.drafts[key] and info.get("study_adaptation") and not self.verified(key):
             msg += "\n" + adaptation.problem_sites(self.drafts[key], issues)
+            msg += cut_neighbors(info["study_adaptation"], issues)
         return msg
 
-    def run(self):
-        if self.current:
+    def run(self, probe=False):
+        if self.code in self.saved:
+            self.current = self.saved[self.code]
+            if not probe:
+                self.probes.discard(self.current)
             return self.status()
         if not self.code:
             raise ValueError("Write a script first.")
         key = f"v{len(self.records) + 1}"
         self.drafts[key], self.records[key] = review.stage(self.path, key, self.code)
         self.current = key
+        self.saved[self.code] = key
+        if probe:
+            self.probes.add(key)
         return self.status()
 
     def inspect(self, args):
@@ -200,13 +312,22 @@ class Workspace:
             if args not in self.records:
                 raise ValueError("Unknown version")
             return (self.path / args / "design.lua").read_text()
+        if tool == "restore":
+            if not args:
+                raise ValueError("Provide a version ID")
+            self.code = self.invoke("read_script", args)
+            self.current = args
+            (self.path / "working.lua").write_text(self.code)
+            return self.status()
         if tool == "edit_script":
             self.code = edit(self.code, args)
             self.current = None
             (self.path / "working.lua").write_text(self.code)
             return "Saved, run_script required"
         if tool == "run_script":
-            return self.run()
+            if args not in ("", "probe"):
+                raise ValueError("Use @run_script or @run_script probe")
+            return self.run(probe=args == "probe")
         if tool in ("check_connections", "validate_assembly"):
             return self.status()
         if tool == "render_model":
@@ -226,6 +347,10 @@ class Workspace:
             return self.inspect(args)
         if tool == "finish_model":
             key = args or self.current
+            if key in self.probes:
+                raise ValueError(
+                    "Probe excluded. Restore and run a complete candidate."
+                )
             if not self.verified(key):
                 raise ValueError("Only a physically verified version can finish")
             self.finished = key
@@ -235,8 +360,9 @@ class Workspace:
     def batch(self, text, turn):
         blocks = []
         ran = False
+        before = self.code, self.current
         for tool, args in commands(text):
-            if ran and tool == "edit_script":
+            if ran and tool in ("edit_script", "restore"):
                 blocks.append(
                     say("Paused before the next edit. Inspect the real result first.")
                 )
@@ -246,6 +372,24 @@ class Workspace:
                 result = self.invoke(tool, args)
             except (ValueError, KeyError, IndexError, OSError) as error:
                 result = f"Error: {str(error)[:400]}"
+                if tool in ("edit_script", "restore"):
+                    self.code, self.current = before
+                    (self.path / "working.lua").write_text(self.code)
+                    blocks.append(
+                        say(
+                            result
+                            + " Reverted this batch. Read the script before retrying."
+                        )
+                    )
+                    self.log.append(
+                        {
+                            "turn": turn,
+                            "tool": tool,
+                            "version": self.current,
+                            "result": result,
+                        }
+                    )
+                    break
             self.log.append(
                 {
                     "turn": turn,
@@ -260,6 +404,20 @@ class Workspace:
             if self.finished or len(blocks) >= 20:
                 break
         write_json(self.path / "tool-log.json", self.log)
+        if (
+            ran
+            and self.current
+            and self.verified(self.current)
+            and self.drafts[self.current] is not None
+            and self.current not in self.seen
+            and not self.finished
+        ):
+            blocks.extend(self.inspect("rear side"))
+        if ran and not self.finished:
+            message = self.recover(turn)
+            if message:
+                blocks.append(say(message))
+        blocks.append(say(self.progress()))
         return blocks
 
 
@@ -335,7 +493,7 @@ def generate(design):
     # Test this saved version once. Only eligible candidates enter the ballot.
     if workspace.code and not workspace.current:
         workspace.run()
-    valid = [key for key in workspace.records if workspace.verified(key)]
+    valid = workspace.candidates()
     if workspace.finished:
         valid.remove(workspace.finished)
         valid.append(workspace.finished)
@@ -351,6 +509,8 @@ def generate(design):
         design.path / "studio-result.json",
         {
             "requested": workspace.finished,
+            "probes": sorted(workspace.probes),
+            "recoveries": workspace.recoveries,
             "verified": valid,
             "selected": chosen,
             "turns": len(history) // 2,

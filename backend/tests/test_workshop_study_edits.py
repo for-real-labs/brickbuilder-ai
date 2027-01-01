@@ -274,8 +274,9 @@ def test_review_compares_source_and_target_only_for_edits(tmp_path, monkeypatch)
     monkeypatch.setattr(review, "image_block", lambda p, size: p)
     instruction, image = review.source_comparison(folder)
     assert image == source
-    assert "sections to rebuild" in instruction["text"]
-    assert "donor instead of the request" in instruction["text"]
+    assert "Allow stylized proportions" in instruction["text"]
+    assert "compatible retained shapes full credit" in instruction["text"]
+    assert "sections to rebuild" not in instruction["text"]
 
 
 @geometry
