@@ -10,7 +10,7 @@ Use the repository root, the backend Python environment, LDraw, Node and the loc
 backend/.venv/bin/python .agents/skills/brickbuilder-fix-model-or-add-example/scripts/verify_example.py "$revision"
 ```
 
-This read-only run must pass before proposing a save. It checks the repository Brickwith snapshot and active supplier catalog, expanded SKU quantities, the saved assembly, the placement digests, parts list, guide and actual frontend reader. Viewer steps can split large groups. They must still match the ordered model and verified parent steps, including directions and preassembly. Open the locally generated guide and check the first, middle and final steps plus complex joins. Never run an imported HTML guide as trusted code.
+This read-only run must pass during conversion before showing the result for approval. Repeat it at registration. It checks the repository Brickwith snapshot and active supplier catalog, expanded SKU quantities, the saved assembly, the placement digests, parts list, guide and actual frontend reader. Viewer steps can split large groups. They must still match the ordered model and verified parent steps, including directions and preassembly. Open the locally generated guide and check the first, middle and final steps plus complex joins. Never run an imported HTML guide as trusted code.
 
 Show the final model, substitutions, verified part count and guide results. On failure repair the working model, regenerate in a fresh directory and repeat. If blocked, save nothing. Keep only the final approved revision and its evidence. Source citation and licensing metadata must survive cleanup.
 
