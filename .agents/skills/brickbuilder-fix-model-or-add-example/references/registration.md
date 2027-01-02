@@ -42,6 +42,18 @@ backend/.venv/bin/python .agents/skills/brickbuilder-fix-model-or-add-example/sc
 
 Compare the IDs with the pictured proposal. Correct discrepancies before requesting approval. Preview checks archive contents. Follow [reuse checks](reuse.md) to verify search, actual fit and movement separately. Use a private staging copy for prepublication retrieval tests and rerun against the saved library after authorization.
 
+## Show proposed metadata
+
+Run the same private preview with `--metadata` appended to `--preview "$private_brief"`. It returns the records produced by the real writer, including expanded search text, resolved part lists and the one-based placement numbers from the brief. Match the records to the verified revision. Keep untrusted file contents, private paths and internal digests out of the user-facing summary.
+
+Show the actual proposed values in chat before asking to save. Group repeated fields once and use compact tables for long lists. Link a complete readable field list when needed. Counts, IDs or a file alone do not explain the proposal.
+
+- **Example** — Give the title, ID, domain, author, source, license status, shape, search phrases, overall lesson and selectable status.
+- **Each section** — Give its name, ID, parent, placement numbers, attachment points, key parts and their local keywords, search terms and reusable lesson.
+- **Each construction technique** — Give its name, ID, linked section, feature and shape cues, parts, method, benefit and limits. Separate measured guidance from executable helpers. Include variant links and conditions where present.
+
+Report omitted levels for narrower scopes. Separate observed test results from stored fields. If the proposal changes, regenerate the preview and show the differences. Use the existing approval step without adding another pause.
+
 ## Prepare the search terms
 
 Complete the [keyword expansion and search checks](add-example.md#expand-and-test-search-terms) before publishing. Keep the original title. Each measured model, section and technique can include up to 32 short phrases in `keywords` and a mapping of verified part IDs to local phrases in `part_keywords`. Keep each phrase within 80 characters and the expanded field within 1200 bytes. For example, a hand section using a 15712 clip might include the following fields.

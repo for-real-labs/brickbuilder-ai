@@ -431,6 +431,15 @@ def test_preview_separates_body_and_sections_without_publishing(monkeypatch, tmp
         "lesson": ["lesson-pair-stack"],
     }
     assert gate.preview(parts, brief) == expected
+    section["keywords"] = ["wall cap"]
+    records = gate.preview(parts, brief, metadata=True)
+    assert records["reviewed-pair"]["feature"] == "Pair"
+    cap = records["reviewed-pair-cap"]
+    assert cap["placements"] == [2] and "wall cap" in cap["feature"]
+    method = records["lesson-pair-stack"]
+    assert method["studies"] == [cap["id"]]
+    assert method["parts_list"] == ["3001"] and method["how"] == "Align studs"
+    assert set(gate.preview(parts, dict(brief, sections=[]), metadata=True)) == {"reviewed-pair"}
     assert gate.preview(parts, dict(brief, sections=[])) == dict(
         expected, section=[], lesson=[]
     )
@@ -439,4 +448,5 @@ def test_preview_separates_body_and_sections_without_publishing(monkeypatch, tmp
         gate.preview(parts, brief)
     section["ordered_sha256"] = gate.fingerprint(parts[1:], ordered=True)
     assert gate.preview(parts, brief) == dict(expected, model=[])
+    assert "reviewed-pair" not in gate.preview(parts, brief, metadata=True)
     assert all(not path.exists() for path in paths)
