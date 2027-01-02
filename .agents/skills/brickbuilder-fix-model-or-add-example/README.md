@@ -8,6 +8,10 @@ In a BrickBuilder chat, say **“fix model”** or start directly with **“add 
 - **When only instructions are available**, Codex works through the steps to reconstruct a private model. It checks part IDs, colors, quantities, repeated subassemblies and attachment points against the checked export. It uses the subassembly boundaries and installation order to identify techniques. [How the skill handles sources and steps](references/add-example.md) explains the evidence and checks.
 - **When only images are available**, Codex explains what it could access and asks before starting a reconstruction. A yes authorizes a draft. Codex identifies inferred details and shows you the result for review.
 
+## First pause after conversion
+
+Codex shows the original and the unverified Brickwith draft side by side, including part and color substitutions, quantities and visible compromises. Even if everything already matches, it pauses here. Ask for changes to see a revised comparison, or say **“Continue”** to start physical checks, replay, instructions and section extraction. You still decide whether to save the verified result later.
+
 ## What the illustrated review looks like
 
 Send a link or file and say **“Add this as an example to Pip.”** After editing a build together, **“Upload this version to Pip”** uses the latest approved revision. You can start from a generic request without naming sections, parts or joints.
@@ -33,7 +37,7 @@ The [reuse review](references/reuse.md) checks five things separately. Can Pip f
 
 | What you say | What Codex does |
 | --- | --- |
-| “Add as example” with a new source | Checks the source and library, shows the proposed model and asks you to approve and save the exact revision. |
+| “Add as example” with a new source | Checks the source and library, then pauses at the converted draft. After you continue, it verifies the model and asks for final approval to save. |
 | “Looks good except for the roof.” | Revises the model and shows it again. |
 | “Looks good.” | Lists the proposed additions and asks whether to update learnings. Nothing is saved yet. |
 | “It’s good, add as example.” | Saves the approved build, sections, parts, techniques and lessons. “Update learnings” or “add learnings” after approval also works. |
