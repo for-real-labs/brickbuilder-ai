@@ -2,7 +2,7 @@
 
 - **Date** 2027-01-01
 - **Agent** Pip Premium (`pip-premium`)
-- **Pull request** Pending
+- **Pull request** [#700](https://github.com/for-real-labs/brickbuilder-ai/pull/700)
 
 ## What changed
 
@@ -18,7 +18,7 @@ Source files, catalog eligibility, geometry signatures, physical replay, weak-li
 
 ## Results
 
-The private 3,992-piece adaptation passed replay with no weak links. The reader verified 2,335 guide steps. Small fixtures exercise both fits and failed placements.
+The private 3,992-piece adaptation passed replay with no weak links. The reader verified 2,335 guide steps. All 253 focused tests passed. Small fixtures exercise both fits and failed placements.
 
 ## Not verified
 
