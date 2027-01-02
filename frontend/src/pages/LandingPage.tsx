@@ -731,6 +731,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
           buildingAgent,
           agentModel: localDevelopment && !premium ? selectedModel : agentModel,
           useExamples,
+          reviewReferences: premium && engineVersion === DEFAULT_PREMIUM_VERSION,
           ...premiumOptions,
           prompt: requestedPrompt.trim() || undefined,
           ...(buildPhotoOptions(referencePhotos) ?? { imageBase64: undefined }),
@@ -985,7 +986,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
       return;
     }
     const text = prompt.trim();
-    const mayPreview = canSeeRegularIdeas && !partsInventory && !landingModel.model && generationMethod === 'pip'
+    const mayPreview = !premium && canSeeRegularIdeas && !partsInventory && !landingModel.model && generationMethod === 'pip'
       && !chosenIdea && !buddyChat.turns.length;
     if (imgFile && mayPreview && previewOffer.current?.open()) return;
     setFocused(false);
@@ -1108,7 +1109,7 @@ function LandingPageVisit({ imageLandingPath }: { imageLandingPath?: ImageLandin
   useEffect(() => {
     if (!prompt && !focused) setChosenIdea(null);
   }, [prompt, focused]);
-  const suggestions = (canSeeRegularIdeas || partsInventory) && generationMethod === 'pip'
+  const suggestions = !premium && (canSeeRegularIdeas || partsInventory) && generationMethod === 'pip'
     && !landingModel.model && (uploadFirstComposer || imageLanding)
     ? <PipSuggestions ref={previewOffer} input={{ prompt, photos, inventory: partsInventory, token: session?.access_token }}
         onBuild={() => submitGeneration(prompt.trim(), photos)}

@@ -191,3 +191,13 @@ it.each([0, -1, 1.5, NaN, 100001])('rejects an invalid parts limit %s before eit
   await expect(LlmToBricksApiService.generate({ prompt: 'castle', maxParts })).rejects.toThrow('Maximum parts');
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it('requests reference approval only for a new interactive Premium workshop build', async () => {
+  const options = { ...DEFAULT_PIP_OPTIONS, agentModel: 'claude-opus-5-6-premium' as const, reviewReferences: true };
+  vi.mocked(fetch).mockResolvedValue(response({ generation_id: 'new' }));
+  await PipAgentApiService.generate({ ...options, prompt: 'Android' }, 'owner');
+  expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]?.body)).review_references).toBe(true);
+  vi.mocked(fetch).mockResolvedValue(response({ generation_id: 'edit' }));
+  await PipAgentApiService.edit('new', 'Add a hat', 'owner', undefined, options);
+  expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]?.body)).review_references).toBeUndefined();
+});

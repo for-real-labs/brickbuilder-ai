@@ -308,7 +308,7 @@ describe('LandingPage', () => {
   ])('defaults to the workshop and sends $selected (extra engine $offered, legacy server $oldServer)', async ({ selected, offered, oldServer }) => {
     vi.stubEnv('VITE_API_MODE', 'production');
     authSettings.user = { id: 'approved' };
-    authSettings.session = { user: authSettings.user, access_token: 'approved-token' };
+    authSettings.session = { user: { ...authSettings.user, email: 'jakejohnson3700@gmail.com' }, access_token: 'approved-token' };
     const access = vi.spyOn(PipAgentApiService, 'buildingAgents').mockResolvedValue({
       agents: ['pip-agent'], models: { 'pip-agent': ['gpt-6.2-sol', 'claude-opus-5-6-premium'] }, examples: ['pip-agent'],
       ...(offered && { premiumVersions: ['pip-premium-claude-v1' as const] }),
@@ -362,6 +362,7 @@ describe('LandingPage', () => {
       await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Generate"]')!.click());
       expect(generate).toHaveBeenCalledWith(expect.objectContaining({ agentModel: 'claude-opus-5-6-premium', prompt: 'A red boat' }),
         'approved-token');
+      expect(generate.mock.calls.at(-1)![0].reviewReferences).toBe(selected === 'pip-premium');
       expect(generate.mock.calls.at(-1)![0].premiumVersion).toBe(oldServer ? 'pip-premium-chatgpt' : selected);
       expect(generate.mock.calls.at(-1)![0].useLargerParts).toBeUndefined();
     } finally {

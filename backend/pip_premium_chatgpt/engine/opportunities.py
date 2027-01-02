@@ -211,7 +211,9 @@ def plan(features, rows):
 
 def guide(design, library):
     extras = json.loads(library.read_text()) if library.is_file() else []
-    rows = extras + catalog()
+    denied = getattr(design, "denied_references", ())
+    rows = [row for row in extras + catalog()
+            if "reviewed-" + row["key"].partition(":")[0] not in denied]
     features = design.target or []
     if (LIB / "LDConfig.ldr").is_file() and any(
         "roll" in functions(f) for f in features

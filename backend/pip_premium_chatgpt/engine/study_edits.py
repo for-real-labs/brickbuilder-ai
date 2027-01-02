@@ -73,6 +73,8 @@ def candidate(design):
     selected = (studies.get("model") or {}).get("id", "")
     if selected.startswith("reviewed-") and selected[9:] in available:
         return selected[9:]
+    if hasattr(design, "approved_references"):
+        return None
     # Explicit named sources take precedence over an inferred family.
     for name in sorted(available, key=len, reverse=True):
         if re.search(

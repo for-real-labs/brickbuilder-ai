@@ -80,6 +80,7 @@ class Options:
     retrieval: str = "auto"
     invent: bool = True
     persistent: bool = False
+    review_references: bool = False
 
     def check(self):
         from .retrieval import MODES
@@ -248,7 +249,7 @@ class Design:
             items = targets.original(self) + targets.edit_goals(self)
             return study_edits.draft(self, items, name, retry=retry)
         items = self.input()
-        figure = figure_edits.compatible(self)
+        figure = not hasattr(self, "approved_references") and figure_edits.compatible(self)
         reservation = reserve(self, None, figure)
         if figure and not reservation:
             return figure_edits.draft(self, items, retry=retry)
@@ -256,7 +257,8 @@ class Design:
         if message and message not in getattr(self, "sys", ""):
             self.sys = getattr(self, "sys", "") + "\n" + message
         # Only show the seated alternative when no more specific build fits.
-        items += premium_studies.evidence(self) or figure_draft.evidence(self)
+        if not hasattr(self, "approved_references"):
+            items += premium_studies.evidence(self) or figure_draft.evidence(self)
         if getattr(self.o, "invent", False) and self.o.workshop and self.o.strategy == "G":
             from . import invention
 

@@ -47,6 +47,7 @@ def main():
         from .engine.assembly_library import prepare
         prepare(job["approved_assemblies"])
     options = Options(run="build", prompt=job["prompt"], photos=tuple(job["photos"]),
+                      review_references=job.get("review_references") is True,
                       workshop=True, cache=True, revisions=2, cap=2.0,
                       persistent=job.get("persistent", True) is True,
                       retrieval=job.get("retrieval", "auto"))
