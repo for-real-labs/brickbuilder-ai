@@ -1,7 +1,7 @@
 ---
 name: brickbuilder-fix-model-or-add-example
 description: >-
-  Review, fix or add a LEGO model to BrickBuilder’s Pip Premium library from a link, model file, instructions or photo. Use for “fix model”, “add as example”, “add example to Pip”, “upload to Pip” or “update learnings”. Show illustrated findings, ask for feedback and save only one approved Brickwith-compatible revision with verified BrickBuilder instructions. For a new generation alone use the normal builder.
+  Review, fix or add a LEGO model to BrickBuilder’s Pip Premium library from a link, model file, instructions or photo. Use for “fix model”, “add as example”, “add example to Pip”, “upload to Pip”, “save just this section” or “update learnings”. Show illustrated findings, ask for feedback and save only one approved Brickwith-compatible revision with verified BrickBuilder instructions. For a new generation alone use the normal builder.
 ---
 
 # BrickBuilder Fix Model or Add Example
@@ -65,6 +65,12 @@ Track the current revision, what the user liked, open issues and any proposed ad
    Pass `--before "$previous_ldr"` to track changed placements across iterations. Use `--match "$approved_ldr"` for an exact placement check. Inspect `review.json` and the renders. Resolve invalid connections, collisions, unsupported colors, weak links and assembly failures. If a profile is unsupported, report the limitation. Never loosen a check to get a pass.
    For a verified export, run the [joint inspection](references/add-example.md#inspect-the-checked-joints) before presenting the proposal. Check for functional sections the automatic groups missed. Include static construction even when no motion is detected.
 6. Show the user comparable before/after views and the angles that reveal remaining issues. State what changed, the part count, checks and limitations. Distinguish digital validation from a physical build. Offer the final verified LDraw file, parts list and working guide only after all checks pass. Pause for feedback after each comparison. Follow existing instructions about new comparison subjects, paired prompts and email. Avoid starting unrelated or paid generations on your own.
+
+## Choose the publication scope and test reuse
+
+By default, propose **one selectable starting model together with its useful sections and measured techniques** in one reviewed study. Use `sections_only: true` only when the host should be excluded from body selection. An explicit model-only save uses an empty section list. [Preview the exact scope](references/registration.md#choose-what-to-publish) and include it in the approval question.
+
+Follow [cross-example reuse checks](references/reuse.md). Test short unhinted prompts and fitting without an indexed mount. Report separately what Pip found, extracted, automatically fitted, moved and retained in an authorized generation. Illustrate meaningful attempts and the selected version with actual images. Never infer use from suggestions alone.
 
 ## Extract the reusable knowledge
 

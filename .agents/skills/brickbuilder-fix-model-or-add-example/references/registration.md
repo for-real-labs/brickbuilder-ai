@@ -20,7 +20,27 @@ For a direct addition, use the same checks as a repaired build. Review the [sour
 
 1. Match the pictured revision to the private `review.json` and the checked `model.ldr` beside it. Require an export, assembly replay, no weak links and a successful match if requested. When converting Lua, run `review_build.py` with `--match` against that LDraw file and automatic repair off. Reject a mismatch. The checker uses the backend environment, a C++17 compiler and `LDRAW_DIR` or `~/ldraw`.
 2. Review the original feedback against the accepted views. For each useful difference identify the symptom, what changed, the required mount or dimensions, why it works and when to avoid it. Search existing entries for the same method or example. Amend a matching record once. Do not invent a new technique, successful application or approval to fill a category.
-3. Keep private inputs, customer identifiers, URLs with tokens, original conversation, paid reference images and untrusted code out of Git. Use only shareable geometry and preserve author, source and license. For a limited request keep the work within that scope. If only a section is approved for sharing, use a standalone checked subassembly and check it independently without storing the rest of the model.
+3. Keep private inputs, customer identifiers, URLs with tokens, original conversation, paid reference images and untrusted code out of Git. Use only shareable geometry and preserve author, source and license. For a limited request keep the work within that scope. For limited sharing, verify the complete host privately and publish only the approved scope. A standalone subassembly submitted as its own example needs its own complete verification.
+
+## Choose what to publish
+
+Prepare one private reviewed brief using the fields below. Keep both host digests and the full replay checks in every case.
+
+| Approved scope | Brief | Expected preview |
+| --- | --- | --- |
+| Whole model with reusable details (default) | Omit `sections_only` and list sections with their nested techniques | One selectable model plus those sections and lessons |
+| Model only | Omit `sections_only` and use `"sections": []` | One model only |
+| Sections and their lessons only | Set `"sections_only": true` with a nonempty selection | No model and only the approved details |
+
+For the last case see [the measured section brief](../../../../backend/pip_premium_chatgpt/reference/portfolio/reviewed-hound-details.json). For each section set its own `ordered_sha256` using `fingerprint([parts[i - 1] for i in section["placements"]], ordered=True)` from `engine.portfolio` on the verifier's replayed parts. Respect the listed order. Inspect the shareable brief for sensitive metadata. Keep unrelated host geometry private. Do not create a second section-only study to accompany a whole model.
+
+Before proposing the save, run this local preview. It repeats verification, exercises the writer in a disposable directory and lists the model, section and lesson IDs. It leaves the live portfolio and mounting index untouched.
+
+```sh
+backend/.venv/bin/python .agents/skills/brickbuilder-fix-model-or-add-example/scripts/verify_example.py "$revision" --preview "$private_brief"
+```
+
+Compare the IDs with the pictured proposal. Correct discrepancies before requesting approval. Preview checks archive contents. Follow [reuse checks](reuse.md) to verify search, actual fit and movement separately. Use a private staging copy for prepublication retrieval tests and rerun against the saved library after authorization.
 
 ## Prepare the search terms
 

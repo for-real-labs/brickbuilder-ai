@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "backend"))
@@ -137,14 +138,40 @@ def verify(folder, brief=None):
     return parts
 
 
+def preview(parts, brief):
+    """Exercise the real writer in isolation and inspect the proposed search records."""
+    if brief.get("mode", "reviewed") != "reviewed":
+        raise ValueError("Preview requires a reviewed brief")
+    with TemporaryDirectory() as tmp:
+        register(parts, brief, directory=Path(tmp))
+        name = "reviewed-" + brief["id"]
+        with ZipFile(Path(tmp) / f"{name}.zip") as archive:
+            records = json.loads(archive.read("index.json"))
+            if brief.get("sections_only") and (
+                name in records or f"{name}.json" in archive.namelist()
+            ):
+                raise ValueError("Section-only archive contains the host")
+    return {
+        kind: sorted(key for key, row in records.items() if row["kind"] == kind)
+        for kind in ("model", "section", "lesson")
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("revision", type=Path)
-    parser.add_argument("--register", type=Path, metavar="APPROVED_BRIEF")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--preview", type=Path, metavar="PRIVATE_BRIEF")
+    action.add_argument("--register", type=Path, metavar="APPROVED_BRIEF")
     args = parser.parse_args()
-    brief = json.loads(args.register.read_text()) if args.register else None
+    path = args.preview or args.register
+    brief = json.loads(path.read_text()) if path else None
+    if path and not isinstance(brief, dict):
+        parser.error("Expected a JSON study brief")
     parts = verify(args.revision, brief)
-    if args.register:
+    if args.preview:
+        print(json.dumps(preview(parts, brief), indent=2))
+    elif args.register:
         register(parts, brief)
         print(
             f"Indexed {opportunities.refresh()} verified mounting options across Premium examples"
