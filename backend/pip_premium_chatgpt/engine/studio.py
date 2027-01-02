@@ -314,6 +314,7 @@ class Workspace:
                     n: domain
                     for n, domain in study_edits.sources().items()
                     if args.lower() in (n + " " + domain).lower()
+                    and "reviewed-" + n not in getattr(self.design, "denied_references", ())
                 }
             )
         if tool == "extract_assembly":
@@ -327,6 +328,8 @@ class Workspace:
                 return "\n".join(
                     f"{i} {p.line()}" for i, p in enumerate(sections[args][0][:80], 1)
                 )
+            if "reviewed-" + args.partition(" ")[0] in getattr(self.design, "denied_references", ()):
+                raise ValueError("That example was declined")
             return inspect_assembly(args)
         if tool == "find_parts":
             return find_parts(args)
@@ -467,6 +470,12 @@ def prepare(design):
     name = study_edits.select(design)
     if name:
         items = targets.original(design) + targets.edit_goals(design)
+        if hasattr(design, "approved_references"):
+            from . import portfolio
+
+            studies = design.feature_plan["studies"]
+            items += portfolio.blocks(design, None, {"additional": studies.get("additional", []),
+                                                     "sections": studies.get("sections", [])})
         items = study_edits.open_source(design, items, name)
         design.sys += "\n" + section_fit.prepare(design, name)
     else:

@@ -344,7 +344,8 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
          pip_run: bool = False, edit_source: str | None = None, pip_routing: str | None = None,
          recipe_model_name: str = "", validation_sections: frozenset[str] | None = None,
          instruction_source: str | None = None, validation_guidance: str = "",
-         use_larger_parts: bool = False, premium_version: str = DEFAULT_PREMIUM_VERSION, approved_assemblies=None) -> Built:
+         use_larger_parts: bool = False, premium_version: str = DEFAULT_PREMIUM_VERSION, approved_assemblies=None,
+         review_references=False) -> Built:
     """Run one build to the end in a scratch directory. Blocking: call it from a worker thread.
 
     ``example_query`` is what examples are searched for: the customer's own request, without the
@@ -370,6 +371,8 @@ def _run(prompt: str, variant: PipModel, max_parts: int | None, references: list
             else:
                 raise ValueError("Unknown Premium version")
             extra = {"approved_assemblies": approved_assemblies} if approved_assemblies is not None else {}
+            if review_references and premium_version == DEFAULT_PREMIUM_VERSION:
+                extra["review_references"] = True
             return Built(*build(root, prompt, references, key, on_event, inventory, max_parts, **extra))
         if variant.premium:
             from pip_premium.generation import UnpublishedDraft, build
@@ -500,9 +503,12 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
     stage = "building the model"
     shown: list[str] = []
 
-    review_batch = {}
+    from .reference_review import Review
 
-    def on_event(kind: str, data: dict) -> None:
+    review_batch = {}
+    review = Review()
+
+    def on_event(kind: str, data: dict):
         """Called on the agent's worker thread for every step it takes."""
         nonlocal exhausted, stop_reason, selection_metadata
         if kind == "done":
@@ -513,6 +519,9 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
             raise BuildCancelled
         if time.monotonic() >= clock["hard_stop"]:
             raise BuildTimedOut
+        if kind == "reference_review":
+            pending = review.poll(generation_storage, generation_id, data, on_progress)
+            return asyncio.run_coroutine_threadsafe(pending, loop).result(timeout=20)
         if kind == "assembly_candidates" and variant.premium and request.premium_version == DEFAULT_PREMIUM_VERSION:
             review_batch.update(data)
         if kind == "turn":
@@ -575,6 +584,8 @@ async def _build(generation_id, request, agent_id, variant, design, references, 
                     image_example_query=agent_id in PIP_AGENTS, pip_run=agent_id in PIP_AGENTS,
                     edit_source=design.source_ldraw if design else None,
                     pip_routing=_pip_route(agent_id, variant, request), recipe_model_name=design.name if design else "",
+                    **({"review_references": True} if variant.premium and not design
+                       and getattr(request, "review_references", False) and not request.generation_id else {}),
                     **({"approved_assemblies": library} if library is not None else {}),
                     **({"premium_version": request.premium_version} if variant.premium else {}),
                     **({"use_larger_parts": True} if variant.premium and request.use_larger_parts else {}),

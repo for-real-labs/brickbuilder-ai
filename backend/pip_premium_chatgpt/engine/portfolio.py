@@ -116,7 +116,7 @@ def covers_subject(subject, row):
     return len(subject) > 1 and subject <= terms(row["feature"] + " " + row["shape"])
 
 
-def select(domain, targets, search, issues=None, *, inferred=False):
+def select(domain, targets, search, issues=None, *, inferred=False, excluded=()):
     """Find one subject study, then match each section independently across donors."""
     if not search:
         return {}
@@ -143,6 +143,8 @@ def select(domain, targets, search, issues=None, *, inferred=False):
     library = catalog()
     bodies, sections = [], []
     for row in library.values():
+        if row["id"] in excluded:
+            continue
         if row["kind"] == "model":
             if domain not in row["domains"]:
                 continue
@@ -163,7 +165,7 @@ def select(domain, targets, search, issues=None, *, inferred=False):
         result["model"] = {"id": parent, "title": library[parent]["feature"], "search": hit}
     # A species-name miss should not cost a four-legged animal its chassis.
     animal = animal_source() if domain == "fauna" else None
-    if animal and not parent:
+    if animal and animal not in excluded and not parent:
         parent = animal
         result["model"] = {
             "id": parent,
@@ -270,6 +272,8 @@ def select(domain, targets, search, issues=None, *, inferred=False):
             ("legs", {"leg", "legs", "paw", "paws", "feet", "limb", "limbs"}),
         ):
             key = animal + "-" + section
+            if key in excluded:
+                continue
             for target in targets:
                 if target.get("source") in ("set", "inference"):
                     continue
@@ -367,6 +371,9 @@ def blocks(design, focus, plan=None):
     result = []
     if "model" in plan and focus is None:
         result.extend(example(design.path, plan["model"]["id"], "Subject study"))
+    if focus is None:
+        for model in plan.get("additional", []):
+            result.extend(example(design.path, model["id"], "Additional subject study"))
     for item in plan.get("sections", []):
         ids = [i for i in item["targets"] if focus is None or i in focus]
         if ids:
@@ -381,6 +388,8 @@ def blocks(design, focus, plan=None):
 
 
 def method_examples(design, shown, plan):
+    if hasattr(design, "approved_references"):
+        return []
     result = []
     library = catalog()
     search = getattr(design, "retrieval", None)

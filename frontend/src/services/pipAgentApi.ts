@@ -37,6 +37,7 @@ export interface PipBuilderOptions {
   agentModel?: AgentModel;
   /** Let the agent read example builds of the request's kind first (agents listed in `examples`). */
   useExamples?: boolean;
+  reviewReferences?: boolean;
   useLargerParts?: boolean;
   premiumVersion?: typeof DEFAULT_PREMIUM_VERSION | typeof LEGACY_WORKSHOP | typeof ONE_BY_ONE | typeof CLAUDE_V1;
   savedPartsListId?: string;
@@ -171,6 +172,8 @@ export class PipAgentApiService {
         building_agent: DEFAULT_BUILDING_AGENT,
         agent_model: request.agentModel,
         use_examples: request.useExamples || undefined,
+        review_references: request.reviewReferences && !request.sourceGenerationId &&
+          (premiumVersion === DEFAULT_PREMIUM_VERSION || premiumVersion === LEGACY_WORKSHOP) || undefined,
         premium_version: premiumVersion,
         use_larger_parts: premiumVersion === ONE_BY_ONE && request.useLargerParts ? true : undefined,
       }),

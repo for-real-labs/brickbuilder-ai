@@ -448,3 +448,7 @@ def prepare(d):
     from .features import refresh
 
     refresh(d, data.get("subject", ""))
+    if getattr(d.o, "review_references", False):
+        from .reference_review import review
+
+        review(d)

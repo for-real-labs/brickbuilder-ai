@@ -99,6 +99,7 @@ from .utils.verified_signup_analytics import start_verified_signup_worker
 from .utils.anthropic_reconciliation import start_anthropic_reconciliation
 from .utils.llm_output import output_events
 from .utils.generation_storage import generation_storage
+from .requests import reference_review
 from .utils.share_card import render_share_card
 from .utils.instruction_links import has_instruction_key
 from .utils.auth import get_user_with_optional_auth, require_paid_auth
@@ -260,6 +261,19 @@ async def building_agents(http_request: Request, response: Response, auth_info: 
 @app.post("/pipModelCall", response_model=ImageToBricksResponse)
 async def pip_model_call_endpoint(request: PipModelCallRequest, http_request: Request, auth_info: dict = Depends(get_user_with_optional_auth)):
     return await pip_model_call(request, auth_info, http_request)
+
+
+@app.get("/generation/{generation_id}/reference-review")
+async def pending_references(generation_id: UUID, response: Response,
+                             auth_info: dict = Depends(get_user_with_optional_auth)):
+    response.headers["Cache-Control"] = "private, no-store"
+    return await reference_review.read(generation_storage, str(generation_id), auth_info)
+
+
+@app.post("/generation/{generation_id}/reference-review")
+async def decide_references(generation_id: UUID, decision: reference_review.Decision,
+                            auth_info: dict = Depends(get_user_with_optional_auth)):
+    return await reference_review.decide(generation_storage, str(generation_id), auth_info, decision)
 
 
 @app.post("/generation/{generation_id}/validate", response_model=ImageToBricksResponse)

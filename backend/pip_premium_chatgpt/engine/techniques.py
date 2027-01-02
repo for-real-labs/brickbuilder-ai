@@ -231,7 +231,7 @@ def suggestions(d, study=None, review=None, phase="draft"):
     studies = (d.feature_plan or {}).get("studies", {})
     if search and phase != "draft" and focus:
         targets = [f for f in d.target if f["id"] in focus]
-        studies = portfolio.select(domain, targets, search, issues)
+        studies = portfolio.select(domain, targets, search, issues, excluded=getattr(d, "denied_references", ()))
         studies.pop("model", None)
     options = []
     for f in d.target:
@@ -239,8 +239,12 @@ def suggestions(d, study=None, review=None, phase="draft"):
             continue
         local_mounts = by_target[f["id"]]
         if search:
+            hits = search.hits.get(f["id"], {})
+            if denied := getattr(d, "denied_references", None):
+                hits = {key: hit for key, hit in hits.items()
+                        if catalog.get(key.removeprefix("technique:"), {}).get("source") not in denied}
             ranked = hybrid.methods(
-                search.hits.get(f["id"], {}),
+                hits,
                 catalog,
                 local_mounts,
                 config,

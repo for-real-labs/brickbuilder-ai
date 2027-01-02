@@ -1,3 +1,4 @@
+import { ReferenceReview } from "./ReferenceReview";
 import React from 'react';
 import posthog from 'posthog-js';
 import { isLocalDevelopment } from '../services/localProvidersApi';
@@ -17,6 +18,7 @@ export function PendingEditActions({ generationId, startedAt, onCancelled, onSta
 }) {
   const buttonClass = 'min-h-11 min-w-0 rounded-full border border-slate-300 bg-white px-2 text-xs font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f44336] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm';
   return <div className="mb-3 w-full" aria-label="Generation in progress actions">
+    {generationId && premium && !isEdit && <ReferenceReview key={generationId} generationId={generationId} />}
     {generationId && <GenerationElapsedTime startedAt={startedAt} />}
     <p className="mb-3 text-sm leading-6 text-slate-700">
       {generationId

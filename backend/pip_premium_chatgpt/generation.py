@@ -66,6 +66,25 @@ def _progress(work, on_event, last, *, final=False):
     return last
 
 
+def _check_references(work, on_event):
+    from .engine.paths import write_json
+    from uuid import UUID
+
+    folder = work / "runs" / "build"
+    path = folder / "reference-request.json"
+    if not path.exists():
+        return
+    if not path.resolve().is_relative_to(work) or path.stat().st_size > 32768:
+        raise ValueError("Invalid reference request")
+    offer = json.loads(path.read_text())
+    token = UUID(offer["review_id"]).hex
+    answer = folder / f"answer-{token}.json"
+    if not answer.exists():
+        decision = on_event("reference_review", offer)
+        if decision:
+            write_json(answer, decision)
+
+
 def _work(work, job, on_event):
     """Give a private worker its key on stdin, then monitor the job for cancellation."""
     env = _environment(work)
@@ -84,6 +103,8 @@ def _work(work, job, on_event):
                     worker.wait(timeout=POLL)
                 except subprocess.TimeoutExpired:
                     last = _progress(work, on_event, last)
+                    if job.get("review_references"):
+                        _check_references(work, on_event)
             _progress(work, on_event, last, final=True)
             if worker.returncode == 2:
                 raise RuntimeError("The build worker could not verify its construction tools")
@@ -98,7 +119,7 @@ def _work(work, job, on_event):
                 worker.wait()
 
 
-def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *, approved_assemblies=None):
+def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *, approved_assemblies=None, review_references=False):
     if inventory:
         raise ValueError("This Pip Premium version cannot build from a parts list yet.")
     if not key:
@@ -122,6 +143,8 @@ def build(root, prompt, photos, key, on_event, inventory=None, max_parts=None, *
                "retrieval": os.getenv("PIP_RETRIEVAL", "auto"),
                "persistent": os.getenv("PIP_PERSISTENT_AGENT", "1") != "0",
                "embedding_key": os.getenv("OPENAI_API_KEY")}
+        if review_references:
+            job["review_references"] = True
         if approved_assemblies is not None:
             job["approved_assemblies"] = approved_assemblies
         _work(work, job, on_event)

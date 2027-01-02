@@ -156,6 +156,10 @@ class _QueryBuilder:
     # -- helpers -------------------------------------------------------------
     @staticmethod
     def _shipping_filter(kind, column, value, alias, clauses, params):
+        if column == 'example_selection->>review_id' and kind == 'eq':
+            clauses.append(f"({alias}->'example_selection'->>'review_id') = %s")
+            params.append(value)
+            return True
         if not column.startswith('shipping_info->>') or kind not in ('eq', 'ilike', 'is'):
             return False
         expression = f"({alias}->'shipping_info'->>%s)"

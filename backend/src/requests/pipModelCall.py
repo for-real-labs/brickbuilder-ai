@@ -23,6 +23,7 @@ class PipModelCallRequest(LlmToBricksRequest):
     building_agent: str = PIP_AGENT
     agent_model: str | None = Field(default=None, max_length=64)
     use_examples: bool = False
+    review_references: bool = Field(default=False, strict=True)
     premium_version: Literal["pip-premium", "pip-one-by-one-subassemblies", "pip-premium-claude-v1"] | None = None
     use_larger_parts: bool = Field(default=False, strict=True)
     auth_mode: Literal["api_key"] = "api_key"
