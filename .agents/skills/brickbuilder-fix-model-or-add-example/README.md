@@ -9,7 +9,9 @@ In a BrickBuilder chat, say **“fix model”** or start directly with **“add 
 
 ## First pause after conversion
 
-Codex shows the original and the unverified Brickwith draft side by side, including part and color substitutions, quantities and visible compromises. Even if everything already matches, it pauses here. Ask for changes to see a revised comparison, or say **“Continue”** to start physical checks, replay, instructions and section extraction. You still decide whether to save the verified result later.
+Codex checks Brickwith stock, runs BrickBuilder’s physical checks, replays the saved assembly and verifies the guide in BrickBuilder’s instruction reader before showing a conversion for approval. This also applies when no substitutions are needed. If a check fails, Codex repairs the draft and reruns the checks or reports the blocker.
+
+Compare the verified result with the source, review substitutions and try the instructions. Say **“Continue”** to proceed to section extraction or request changes. Each revision goes through the same checks. You still decide separately whether to save the example.
 
 ## What the illustrated review looks like
 
@@ -36,7 +38,7 @@ The [reuse review](references/reuse.md) checks five things separately. Can Pip f
 
 | What you say | What Codex does |
 | --- | --- |
-| “Add as example” with a new source | Checks the source and library, then pauses at the converted draft. After you continue, it verifies the model and asks for final approval to save. |
+| “Add as example” with a new source | Verifies the conversion and instructions before pausing. After you continue, it inspects sections and asks for final approval to save. |
 | “Looks good except for the roof.” | Revises the model and shows it again. |
 | “Looks good.” | Lists the proposed additions and asks whether to update learnings. Nothing is saved yet. |
 | “It’s good, add as example.” | Saves the approved build, sections, parts, techniques and lessons. “Update learnings” or “add learnings” after approval also works. |
