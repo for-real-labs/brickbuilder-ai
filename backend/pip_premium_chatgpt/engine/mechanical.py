@@ -49,6 +49,19 @@ def profile(number):
     # mesh-and-pose signatures that have passed the mechanical replay suite.
     if signature(number, entry) not in (entry["signature"], *entry.get("additional_signatures", ())):
         raise ValueError("Mechanical geometry changed for " + number)
+    if number == "32529":
+        # The axle carries the joiner. Its two exposed studs carry the beam.
+        low = mesh.low.astype(float)
+        low[1] = 0
+        return parts.Profile(low, mesh.high, np.empty((0, 3)), mesh.studs, 2, 1, 5)
+    if number == "18838":
+        # The two ends of the raised arch have measured sockets. The
+        # lower four studs carry the stepped courses beside the crown.
+        sockets = np.rint(backfill.measurements()[number]["socket_candidates"])
+        return parts.Profile(
+            np.array([-120, 0, -10]), np.array([120, 72, 10]),
+            sockets, mesh.studs, 12, 1, 9,
+        )
     # No underside or incidental stud attachments. Only the measured frame below.
     low, high = mesh.low.astype(float), mesh.high.astype(float)
     w, h, d = np.ceil((high - low) / [20, 8, 20]).astype(int)
@@ -238,3 +251,31 @@ def bracket_mounts(model, moving, buckets):
                     mounts[i] = entry
                     break
     return mounts
+
+
+def sleeve_pins(model):
+    """A horizontal 3L bar through three 4081b eyes on stud centers."""
+    eyes = {}
+    for i, p in enumerate(model):
+        if p.part == "4081b" and np.array_equal(p.matrix[:, 1], [0, 1, 0]):
+            center = p.xyz + p.matrix @ [0, 2, -20]
+            eyes[tuple(center)] = i
+    pins = {}
+    for i, p in enumerate(model):
+        if p.part != "87994" or not eyes:
+            continue
+        axis = p.matrix[:, 1]
+        if axis[1] or np.max(abs(axis)) != 1:
+            continue
+        seats = [eyes.get(tuple(p.xyz + distance * axis)) for distance in (10, 30, 50)]
+        if all(j is not None and abs(model[j].matrix[:, 0] @ axis) == 1 for j in seats):
+            pins[i] = seats
+    return pins
+
+
+def sleeve_profile():
+    # profile() checks the signed mesh. Only expose the upright stud and
+    # underside of the plate, never the occupied horizontal bore.
+    spec = profile("4081b")
+    return parts.Profile(spec.low, spec.high, np.array([[0, 8, 0]]),
+                         np.array([[0, 0, 0, 0, -1, 0]]), 1, 2, 2)

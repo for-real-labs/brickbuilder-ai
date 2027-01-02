@@ -8,6 +8,8 @@ from . import mechanical, parts
 from .ldraw import Instance
 
 MESHES = {
+    "30374": "5457797ca9fda1bf193c435c7faac1c50930d35feb16daf4b72a10f1505b114b",
+    "3942c": "4c7453bb4cfbc0533ef9532c86a278b2ccebb31baeab581c22773eb98c9cb21e",
     "35480": "a9ded96518b8f150487ae3950c472205f9e4e9ba305c003df93b77bdff16ab54",
     "93551": "221cbc319fd7a151582e95eb8aaed9121ebd0e31ea7036f74b860db3bfa48ec8",
     "93552": "f7465cf61ef649bb27b7904a9b1a22c86c77cc237dbfd5f77e0b2604ce7f8ec0",
@@ -18,6 +20,7 @@ MESHES = {
 # points at the neighboring stem. Each hollow stud has its own occupancy.
 C = 0.5**0.5
 FITS = {
+    "30374": ("35480", (10, 4, 0), np.diag([1, -1, -1])),
     "93551": ("35480", (10, 4, 0), np.array([[C, 0, C], [0, 1, 0], [-C, 0, C]])),
     "93552": ("35480", (-10, 4, 0), np.eye(3)),
     "87994": ("35480", (10, -56, 0), np.eye(3)),
@@ -42,7 +45,7 @@ def joints(model, issue):
     """Match both positions and frames. A loose bar cannot support a candle."""
     hosts = defaultdict(list)
     for i, p in enumerate(model):
-        if p.part in ("35480", "87994"):
+        if p.part in ("35480", "87994", "3942c"):
             hosts[p.part, tuple(np.rint(p.xyz))].append(i)
     result = {}
     occupied = set()
@@ -51,7 +54,11 @@ def joints(model, issue):
     parent, offset, rotation = FITS["93551"]
     turned = ("93551", (parent, offset, parts.rotation("L") @ rotation))
     straight = ("93551", (parent, offset, np.eye(3)))
-    for number, (parent, offset, rotation) in (*FITS.items(), turned, straight):
+    # A four-stud bar sits in the open center of the tall cone. The
+    # registered flag slips over the other end along the same axis.
+    cone = ("30374", ("3942c", (0, 32, 0), np.diag([1, -1, -1])))
+    opposite = ("30374", ("35480", (-10, 4, 0), np.diag([1, -1, -1])))
+    for number, (parent, offset, rotation) in (*FITS.items(), turned, straight, cone, opposite):
         for i, p in enumerate(model):
             if p.part != number:
                 continue
@@ -84,4 +91,4 @@ def joints(model, issue):
 
 
 def kind(host):
-    return "hollow_stud" if host == "35480" else "bar_socket"
+    return "hollow_stud" if host in ("35480", "3942c") else "bar_socket"

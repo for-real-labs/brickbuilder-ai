@@ -40,7 +40,12 @@ def placement_labels(parts):
 
     joints = compound(parts)
     if not joints:
-        from .mechanical import registry
+        from . import hollow_studs
+        from .mechanical import registry, sleeve_pins
+
+        pins = sleeve_pins(parts)
+        eyes = {j for group in pins.values() for j in group}
+        inserts = hollow_studs.joints(parts, lambda *_: None)
 
         # Standalone axle mounts and wheel stacks use the same part IDs.
         poses = {
@@ -48,7 +53,16 @@ def placement_labels(parts):
             for p in parts
         }
         labels = []
-        for p in parts:
+        for i, p in enumerate(parts):
+            if i in pins:
+                labels.append("Slide the 3L bar through the three aligned 4081b eyes")
+                continue
+            if i in eyes:
+                labels.append("Align the side eye with the 3L pivot bar")
+                continue
+            if i in inserts and p.part in {"30374", "87994"}:
+                labels.append(f"Slide the bar into the open stud of {parts[inserts[i]].part}")
+                continue
             mounted = False
             if p.part in ROLLING and (entry := registry().get(p.part)):
                 r = p.matrix @ np.reshape(entry["rotation"], (3, 3)).T
@@ -73,6 +87,8 @@ def placement_labels(parts):
 def label(p, *, standalone=False):
     from .mechanical import registry
 
+    if p.part == "18838":
+        return "Align the end sockets of the raised arch with the supports shown"
     if p.part == "37762":
         return "Slide the socket onto the exposed bar or previous rod segment shown"
     if p.part == "26047" and not np.array_equal(p.matrix[:, 1], [0, 1, 0]):

@@ -259,6 +259,15 @@ def support(parts, boxes, bodies, turned, foundations, mechanical_parts, normals
                 contacts.append(((x + X) / 2, (z + Z) / 2))
             elif parts[i].part in TIRES:
                 contacts.extend([(x + 2, (z + Z) / 2), (X - 2, (z + Z) / 2)])
+            elif parts[i].part in {"6082", "23996"} and normals[i] == UP:
+                # Only the bottom socket rims bear weight on the table.
+                from .backfill import supported
+
+                p = parts[i]
+                for socket in supported(p.part).sockets:
+                    tx, ty, tz = p.xyz + p.matrix @ socket
+                    if abs(ty - ground) < 0.05:
+                        contacts.append((tx, tz))
             elif parts[i].part == "27261" and normals[i] == UP:
                 # Only the three tips touch down. Use the actual bottom vertices,
                 # never the empty space under the elevated attachment strip.
@@ -280,24 +289,28 @@ def support(parts, boxes, bodies, turned, foundations, mechanical_parts, normals
     return ground, anchors, center, margin
 
 
-def _terrace_fits(parts, studs, sockets, normals):
+def _recessed_fits(parts, studs, sockets, normals):
+    """Resolve real clutch sites hidden inside a rock or stepped arch envelope."""
     from .contact import contact
 
-    # The rectangular rock envelope covers its lower terraces. Only
-    # consider plants seated on an actual stud, with a clear vertical ray.
-    terraces = set()
-    for site, plant in sockets.items():
-        rock = studs.get(site)
-        if (
-            rock is not None
-            and parts[rock].part in {"6082", "23996"}
-            and parts[plant].part in {"15279", "30176"}
-            and normals[plant] == UP
-        ):
-            base = parts[rock]
-            if contact(parts[plant], base) != 2 and not contact(parts[plant], base, UP):
-                terraces.add(tuple(sorted((rock, plant))))
-    return terraces
+    fits = set()
+    for site, child in sockets.items():
+        host = studs.get(site)
+        if host is None or normals[host] != UP or normals[child] != UP:
+            continue
+        base, cap = parts[host], parts[child]
+        terrace = base.part in {"6082", "23996"} and cap.part in {
+            "15279", "30176", "6255", "32607", "2682a"
+        }
+        step = base.part in {"18838", "76768", "13965"} and site[0][1] > base.xyz[1]
+        # The sleeve projects above and below the plate body.
+        if not (terrace or step or "4081b" in (base.part, cap.part)):
+            continue
+        # A clear approach and a valid seat are both required. The full
+        # surface inspection and assembly replay still examine these pairs.
+        if contact(cap, base) != 2 and not contact(cap, base, UP):
+            fits.add(tuple(sorted((host, child))))
+    return fits
 
 
 def analyze(parts, *, planning=True, replay=None, backfill=True):
@@ -343,6 +356,10 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         ROOF_ROTATIONS[hand, 30] @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
         for hand in ("L", "R")
     )
+    from . import mechanical
+
+    pins = mechanical.sleeve_pins(parts) if backfill else {}
+    sleeves = {j for group in pins.values() for j in group}
     rod_parts = set()
     for i, p in enumerate(parts):
         extended = p.part not in APPROVED
@@ -357,7 +374,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
 
             if mechanical.has_profile(p.part):
                 mechanical_parts.add(i)
-                g = mechanical.profile(p.part)
+                g = mechanical.sleeve_profile() if i in sleeves else mechanical.profile(p.part)
             else:
                 g = supported(p.part)
         else:
@@ -679,7 +696,22 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     pulls = {}
     glazing = {}
     if mechanical_parts:
-        pulls = mechanical.connections(parts, mechanical_parts - stem_hosts.keys(), issue)
+        # Preserve the single-plate fixture. With both ends seated, use
+        # ordinary clutch edges and keep every surface test enabled.
+        spans = {
+            i
+            for i in mechanical_parts
+            if parts[i].part == "18838"
+            and normals[i] == UP
+            and all(
+                (ints(parts[i].xyz + parts[i].matrix @ s), UP) in studs
+                for s in mechanical.profile("18838").sockets
+            )
+        }
+        pulls = mechanical.connections(parts, mechanical_parts - stem_hosts.keys() - spans - sleeves - pins.keys(), issue)
+        for pin, eyes in pins.items():
+            for eye in eyes:
+                pulls[eye, pin] = tuple(-parts[pin].matrix[:, 1])
         for child, host in stem_hosts.items():
             pulls[host, child] = (0, -1, 0)
         for a, b in pulls:
@@ -692,6 +724,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             exempt.add(tuple(sorted((a, b))))
     # Only explicitly paired mechanisms can bypass the surface check.
     mechanisms = exempt.copy()
+    for pin, eyes in pins.items():
+        for eye in eyes:
+            mechanisms.discard(tuple(sorted((eye, pin))))
     for child, host in stem_hosts.items():
         mechanisms.discard(tuple(sorted((host, child))))
     # Use the ordinary test unless the full collar mesh passed with aligned bar facets.
@@ -787,8 +822,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             and not contact(parts[i], parts[j], withdrawal[i])
         )
 
-    terraces = _terrace_fits(parts, studs, sockets, normals)
-    exempt.update(terraces)
+    recessed = _recessed_fits(parts, studs, sockets, normals)
+    exempt.update(recessed)
     clearances = []
     arch_order = set()
     tested = set()
@@ -857,7 +892,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             for q in grid.get(pos, ()):
                 if q in (i, j) or q in seen or not overlaps(box, boxes[q]):
                     continue
-                if tuple(sorted((i, q))) in terraces:
+                if tuple(sorted((i, q))) in recessed:
                     continue
                 if (i, q) in pulls and mechanical.registry().get(parts[q].part, {}).get("kind") == "dual_pin":
                     # The fairing spans the stud boxes. Its exact two-pin fixture
@@ -937,6 +972,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         # Fixed connector poses are checked separately against their one allowed host.
         mounted = {j for site, j in sockets.items() if site in studs and studs[site] != j}
         mounted.update(handles)
+        floor = max(box[4] for box in boxes)
         # A vertical chain can be pressed onto two outward-facing studs in
         # one motion. A loose end cannot hold the modeled straight pose.
         for i, p in enumerate(parts):
@@ -948,6 +984,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 if len(anchors) != 2 or any(j is None or j == i for j in anchors):
                     issue("missing_chain_anchor", i)
             if i in foundations:
+                continue
+            if p.part in {"6082", "23996"} and abs(boxes[i][4] - floor) < 0.05 and normals[i] == UP:
                 continue
             if p.part not in APPROVED and i not in mechanical_parts and i not in mounted:
                 issue("missing_backfill_support", i)
@@ -1080,7 +1118,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     )
     if mechanical_parts:
         kinds = {
-            i: hollow_studs.kind(parts[host].part)
+            i: "bar_socket" if i in pins else hollow_studs.kind(parts[host].part)
             if i in stem_hosts
             else mechanical.mount_entry(parts[host].part, parts[i].part)["kind"]
             for host, i in pulls
