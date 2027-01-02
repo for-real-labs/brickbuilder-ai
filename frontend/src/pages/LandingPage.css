@@ -351,6 +351,19 @@ body:has(.landing-page .landing-model-panel[data-expanded="true"]) [data-app-ban
   }
   .landing-page .landing-model-layout,
   .landing-page .landing-model-panel { min-height: 0; height: 100%; }
+  /* The page is clipped around the fixed composer. Scroll long notes inside the model row. */
+  .landing-page .landing-model-panel:has(> .landing-build-details) {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  .landing-build-details > summary {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-block: -12px;
+    padding-block: 12px;
+    background: white;
+  }
   .landing-page .landing-model-panel .landing-model-workspace {
     flex: 1;
     height: auto;

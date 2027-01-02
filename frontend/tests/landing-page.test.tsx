@@ -940,6 +940,13 @@ describe('LandingPage', () => {
     expect(container.querySelector('footer.landing-page-help')?.hasAttribute('aria-hidden')).toBe(false);
   });
 
+  it('lets the model panel scroll inside the clipped mobile layout and keeps the details toggle visible', () => {
+    const css = readFileSync('src/pages/LandingPage.css', 'utf8');
+    const mobile = css.slice(css.indexOf('.landing-page:has(.landing-model-layout) .landing-page-intro'));
+    expect(mobile).toMatch(/\.landing-model-panel:has\(> \.landing-build-details\)\s*\{[^}]*overflow-y: auto;/);
+    expect(mobile).toMatch(/\.landing-build-details > summary\s*\{[^}]*position: sticky;\s*top: 0;/);
+  });
+
   it('centers the welcome and thinking pets against their bubbles', () => {
     const css = readFileSync('src/pages/LandingPage.css', 'utf8');
     expect(css).toMatch(/\.pet-greeting,\s*\.landing-page \.pet-dialogue \.pet-chat-message:has\(\.pet-typing-indicator\)\s*\{ align-items: center;/);
