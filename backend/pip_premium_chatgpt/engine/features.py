@@ -211,7 +211,7 @@ def plan_domain(text, features):
         anatomy = ("face head neck", "arm arms hands gloves", "legs trousers boots feet", "torso chest coat")
         if sum(bool(cues & tokens(group)) for group in anatomy) >= 3:
             return "figure"
-    return ""
+    return portfolio.subject_domain(text)
 
 
 def choose_features(text, features):
@@ -241,8 +241,8 @@ def refresh(d, description):
     # A secondary object in the prompt must not override a clear primary subject.
     text = description + " " + d.o.prompt
     primary = description if subject(description) else text
-    retrieval.begin(d, plan_domain(primary, d.target))
     plan = choose_features(primary, d.target)
+    retrieval.begin(d, plan["domain"])
     studies = portfolio.select(
         plan["domain"], d.target, getattr(d, "retrieval", None),
         inferred=getattr(d.o, "persistent", False) and plan["domain"] != "car",

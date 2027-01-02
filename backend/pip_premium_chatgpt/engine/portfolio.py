@@ -30,12 +30,40 @@ def catalog():
             for key, row in json.loads(book.read("index.json")).items():
                 if key != row["id"] or key in records or not re.fullmatch("[a-z0-9-]+", key):
                     raise ValueError(f"Duplicate or invalid study {key}")
+                if row["kind"] == "model":
+                    # Keep whole-subject phrases separate from expanded descriptions,
+                    # part aliases and construction advice in the search document.
+                    manifest = path.with_suffix(".json")
+                    if manifest.is_file():
+                        row["keywords"] = json.loads(manifest.read_text()).get("keywords", [])
                 if row.get("variant_of"):
                     row["how"] = (
                         f"Alternative to {row['variant_of']}. Use when {row['use_when']}. {row['how']}"
                     )
                 records[key] = dict(row, book=path.name)
     return records
+
+
+def subject_domain(text):
+    """Search all model titles and aliases when ordinary classification has no answer."""
+    from .hybrid import terms
+
+    query = terms(text)
+    if not query:
+        return ""
+    matches = {}
+    for row in catalog().values():
+        if row["kind"] != "model" or row.get("visual_only"):
+            continue
+        for phrase in (row["feature"], *row.get("keywords", ())):
+            cue = terms(phrase)
+            if cue and cue <= query:
+                for domain in row["domains"]:
+                    matches[domain] = max(matches.get(domain, 0), len(cue))
+    # Prefer a more specific phrase, but don't break cross-category ties by file order.
+    best = max(matches.values(), default=0)
+    winners = [domain for domain, score in matches.items() if score == best]
+    return winners[0] if len(winners) == 1 else ""
 
 
 def methods():

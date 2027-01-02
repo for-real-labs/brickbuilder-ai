@@ -8,6 +8,7 @@ New documents are written with the `agent-change-log` skill
 
 | Date | Agent | Change |
 |---|---|---|
+| 2027-01-01 | Pip Premium | [Find the Ultimate Human Frame across categories](2027-01-01-pip-premium-cross-category-search.md) |
 | 2027-01-01 | Pip Premium | [Joints for small articulated figures](2027-01-01-pip-premium-frame-joints.md) |
 | 2027-01-01 | Pip Premium | [Decisions alongside version pictures](2027-01-01-pip-premium-illustrated-history.md) |
 | 2027-01-01 | Pip Premium | [Try an alternative after a verified build](2027-01-01-pip-premium-fit-trials.md) |

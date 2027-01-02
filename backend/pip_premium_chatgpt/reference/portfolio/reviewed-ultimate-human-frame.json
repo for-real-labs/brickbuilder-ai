@@ -1,0 +1,395 @@
+{
+  "id": "ultimate-human-frame",
+  "title": "Ultimate Human Frame",
+  "domain": "figure",
+  "mode": "reviewed",
+  "author": "Chipsqueak (GoBricks adaptation)",
+  "license": "Source https://rebrickable.com/mocs/MOC-286592/Chipsqueak/ultimate-human-frame/ \u00b7 Free instructions, no redistribution license specified. GoBricks adaptation replaces 3170 with two 22890 and 63868 with 61252 and 3024.",
+  "shape": "Small articulated biped with a slim torso, exposed ball joints, bent arms, clip hands and long legs.",
+  "lesson": "Build the hips and legs first. Connect the waist, chest and staggered shoulders before fitting the elbows and ankles. Leave room around the exposed joints when adding armor. Only the shown pose has passed assembly replay.",
+  "keywords": [
+    "human",
+    "person",
+    "character",
+    "humanoid",
+    "robot",
+    "mech",
+    "android",
+    "action figure",
+    "poseable skeleton",
+    "human body",
+    "mannequin",
+    "bipedal robot",
+    "articulated figure",
+    "mecha",
+    "robot armature"
+  ],
+  "sections": [
+    {
+      "id": "neck",
+      "feature": "head, neck, robot sensor, camera mast",
+      "keywords": [
+        "head",
+        "neck",
+        "robot sensor",
+        "camera mast"
+      ],
+      "placements": [14, 32, 33],
+      "lesson": "Seat the ball of 22484 in 14704. Insert the bar into the underside of 4733 with the bar origin 22 LDU below the brick origin. Use the four side studs for a robot sensor. A shallower insertion can miss the hollow stud.",
+      "part_keywords": {
+        "14704": [
+          "neck socket"
+        ],
+        "22484": [
+          "neck stem"
+        ],
+        "4733": [
+          "four face head"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "neck",
+          "feature": "head, neck, robot sensor, camera mast",
+          "shape": "head",
+          "how": "Seat the ball of 22484 in 14704. Insert the bar into the underside of 4733 with the bar origin 22 LDU below the brick origin.",
+          "benefit": "Use the four side studs for a robot sensor. A shallower insertion can miss the hollow stud.",
+          "parts": [
+            "14704",
+            "22484",
+            "4733"
+          ],
+          "part_keywords": {
+            "14704": [
+              "neck socket"
+            ],
+            "22484": [
+              "neck stem"
+            ],
+            "4733": [
+              "four face head"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "shoulders",
+      "feature": "shoulder beam, shoulder sockets, paired arms, robot yoke",
+      "keywords": [
+        "shoulder beam",
+        "shoulder sockets",
+        "paired arms",
+        "robot yoke"
+      ],
+      "placements": [14, 15, 16, 17, 18],
+      "lesson": "Stack two 22890 plates on the chest facing opposite directions. Seat one 14418 on each ball and keep their centers 8 LDU apart in depth. Mount paired arms on a narrow mech. Coplanar sockets miss one ball.",
+      "part_keywords": {
+        "22890": [
+          "opposing ball plates"
+        ],
+        "14418": [
+          "arm socket"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "shoulders",
+          "feature": "shoulder beam, shoulder sockets, paired arms, robot yoke",
+          "shape": "shoulder beam",
+          "how": "Stack two 22890 plates on the chest facing opposite directions. Seat one 14418 on each ball and keep their centers 8 LDU apart in depth.",
+          "benefit": "Mount paired arms on a narrow mech. Coplanar sockets miss one ball.",
+          "parts": [
+            "22890",
+            "14418"
+          ],
+          "part_keywords": {
+            "22890": [
+              "opposing ball plates"
+            ],
+            "14418": [
+              "arm socket"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "waist",
+      "feature": "torso, chest, waist, spine, articulated trunk",
+      "keywords": [
+        "torso",
+        "chest",
+        "waist",
+        "spine",
+        "articulated trunk"
+      ],
+      "placements": [5, 10, 11, 12, 13, 14],
+      "lesson": "Clip 14704 onto the upper ball of 15460. Space 14417 from that socket with 3023b, then seat the chest socket on its ball. Separate the upper and lower body of a puppet. A rigid panel spanning the waist can lock the joint.",
+      "part_keywords": {
+        "14704": [
+          "side socket"
+        ],
+        "3023b": [
+          "spine spacer"
+        ],
+        "14417": [
+          "waist ball"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "waist",
+          "feature": "torso, chest, waist, spine, articulated trunk",
+          "shape": "torso",
+          "how": "Clip 14704 onto the upper ball of 15460. Space 14417 from that socket with 3023b, then seat the chest socket on its ball.",
+          "benefit": "Separate the upper and lower body of a puppet. A rigid panel spanning the waist can lock the joint.",
+          "parts": [
+            "14704",
+            "3023b",
+            "14417"
+          ],
+          "part_keywords": {
+            "14704": [
+              "side socket"
+            ],
+            "3023b": [
+              "spine spacer"
+            ],
+            "14417": [
+              "waist ball"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "hips",
+      "feature": "pelvis, hip joints, paired thighs, leg sockets",
+      "keywords": [
+        "pelvis",
+        "hip joints",
+        "paired thighs",
+        "leg sockets"
+      ],
+      "placements": [4, 5, 6, 10],
+      "lesson": "Seat two 14418 sockets on opposite ends of 15460. Reserve the third ball for 14704 above the hips. Branch a torso into two robot legs. Check clearance between the thighs before widening the leg shells.",
+      "part_keywords": {
+        "15460": [
+          "three ball hub"
+        ],
+        "14418": [
+          "thigh socket"
+        ],
+        "14704": [
+          "torso socket"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "hips",
+          "feature": "pelvis, hip joints, paired thighs, leg sockets",
+          "shape": "pelvis",
+          "how": "Seat two 14418 sockets on opposite ends of 15460. Reserve the third ball for 14704 above the hips.",
+          "benefit": "Branch a torso into two robot legs. Check clearance between the thighs before widening the leg shells.",
+          "parts": [
+            "15460",
+            "14418",
+            "14704"
+          ],
+          "part_keywords": {
+            "15460": [
+              "three ball hub"
+            ],
+            "14418": [
+              "thigh socket"
+            ],
+            "14704": [
+              "torso socket"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "elbow",
+      "feature": "bent arm, elbow, forearm, vertical claw",
+      "keywords": [
+        "bent arm",
+        "elbow",
+        "forearm",
+        "vertical claw"
+      ],
+      "placements": [15, 16, 19, 20, 21],
+      "lesson": "Fit a 2429 and 2430 hinge at a right angle between the arm socket and 78256. Face the clip along the forearm. Build a bent manipulator for a service robot. A cover across the pin can obstruct the elbow.",
+      "part_keywords": {
+        "2429": [
+          "elbow base"
+        ],
+        "2430": [
+          "elbow leaf"
+        ],
+        "78256": [
+          "vertical hand"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "elbow",
+          "feature": "bent arm, elbow, forearm, vertical claw",
+          "shape": "bent arm",
+          "how": "Fit a 2429 and 2430 hinge at a right angle between the arm socket and 78256. Face the clip along the forearm.",
+          "benefit": "Build a bent manipulator for a service robot. A cover across the pin can obstruct the elbow.",
+          "parts": [
+            "2429",
+            "2430",
+            "78256"
+          ],
+          "part_keywords": {
+            "2429": [
+              "elbow base"
+            ],
+            "2430": [
+              "elbow leaf"
+            ],
+            "78256": [
+              "vertical hand"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "grip",
+      "feature": "horizontal hand, gripper, clip hand, robot claw",
+      "keywords": [
+        "horizontal hand",
+        "gripper",
+        "clip hand",
+        "robot claw"
+      ],
+      "placements": [17, 18, 22, 23, 24, 25],
+      "lesson": "Place 3024 and 61252 side by side on the bent hinge leaf with the clip projecting beyond the end. Preserve a horizontal tool grip for a robot. The clip has one stud and can turn under load.",
+      "part_keywords": {
+        "3024": [
+          "wrist filler"
+        ],
+        "61252": [
+          "horizontal claw"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "grip",
+          "feature": "horizontal hand, gripper, clip hand, robot claw",
+          "shape": "horizontal hand",
+          "how": "Place 3024 and 61252 side by side on the bent hinge leaf with the clip projecting beyond the end.",
+          "benefit": "Preserve a horizontal tool grip for a robot. The clip has one stud and can turn under load.",
+          "parts": [
+            "3024",
+            "61252"
+          ],
+          "part_keywords": {
+            "3024": [
+              "wrist filler"
+            ],
+            "61252": [
+              "horizontal claw"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "knee",
+      "feature": "knee, shin, lower leg, hinged leg",
+      "keywords": [
+        "knee",
+        "shin",
+        "lower leg",
+        "hinged leg"
+      ],
+      "placements": [5, 4, 3, 2, 1, 26, 27, 28],
+      "lesson": "Seat 14418 on the hip and connect the two hinge leaves in line. Back the lower leaf with 3023b and bridge the lower studs and ankle clip with 63864. Reinforce a walker shin while leaving the knee pin exposed. Extending the tile across the knee would tie the leaves together.",
+      "part_keywords": {
+        "2429": [
+          "knee base"
+        ],
+        "2430": [
+          "knee leaf"
+        ],
+        "63864": [
+          "shin cover"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "knee",
+          "feature": "knee, shin, lower leg, hinged leg",
+          "shape": "knee",
+          "how": "Seat 14418 on the hip and connect the two hinge leaves in line. Back the lower leaf with 3023b and bridge the lower studs and ankle clip with 63864.",
+          "benefit": "Reinforce a walker shin while leaving the knee pin exposed. Extending the tile across the knee would tie the leaves together.",
+          "parts": [
+            "2429",
+            "2430",
+            "63864"
+          ],
+          "part_keywords": {
+            "2429": [
+              "knee base"
+            ],
+            "2430": [
+              "knee leaf"
+            ],
+            "63864": [
+              "shin cover"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ankle",
+      "feature": "ankle, foot, round toe, clip and bar",
+      "keywords": [
+        "ankle",
+        "foot",
+        "round toe",
+        "clip and bar"
+      ],
+      "placements": [8, 9, 29, 30, 31],
+      "lesson": "Support 60897 with the lower plate and shin tile. Clip the horizontal handle of 26047 across the ankle with the round toe forward. Form a narrow walker foot. Recheck balance if the foot changes angle or the body becomes heavier.",
+      "part_keywords": {
+        "60897": [
+          "ankle clip"
+        ],
+        "26047": [
+          "foot handle"
+        ]
+      },
+      "techniques": [
+        {
+          "id": "ankle",
+          "feature": "ankle, foot, round toe, clip and bar",
+          "shape": "ankle",
+          "how": "Support 60897 with the lower plate and shin tile. Clip the horizontal handle of 26047 across the ankle with the round toe forward.",
+          "benefit": "Form a narrow walker foot. Recheck balance if the foot changes angle or the body becomes heavier.",
+          "parts": [
+            "60897",
+            "26047"
+          ],
+          "part_keywords": {
+            "60897": [
+              "ankle clip"
+            ],
+            "26047": [
+              "foot handle"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "placement_sha256": "fa536d41add93e485846bc467e5b52be91c65bb6471996d250411748047d7e7d",
+  "ordered_sha256": "7a5a8fdf110389d4355c6231d1cee4fa51a6972008913da07b5814069afb829b"
+}

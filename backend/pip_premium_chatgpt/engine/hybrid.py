@@ -16,7 +16,7 @@ _COMMON = (
     "make model more my need of on only or out over overall "
     "part piece same section should side so still surface than that the "
     "then there they thing this to too use using vehicle where with "
-    "without "
+    "without small large "
 )
 STOP = frozenset(_COMMON.split())
 
@@ -148,7 +148,7 @@ class Ranker:
         return hits
 
 
-def methods(hits, catalog, mounts, config, history, limit=3, *, compare=False):
+def methods(hits, catalog, mounts, config, history, limit=3, *, compare=False, sources=()):
     rows = []
     for doc, hit in hits.items():
         kind, _, key = doc.partition(":")
@@ -184,7 +184,12 @@ def methods(hits, catalog, mounts, config, history, limit=3, *, compare=False):
     result, seen = [], set()
     primary = None
     paired = False
-    for row in sorted(rows, key=lambda r: (-r["score"], r["id"])):
+    # Keep an eligible lesson with its selected section when donors overlap.
+    def priority(row):
+        linked = catalog[row["id"]].get("source") in sources
+        return (not linked, -row["score"], row["id"])
+
+    for row in sorted(rows, key=priority):
         item = catalog[row["id"]]
         origin = item.get("variant_of", row["id"])
         base = catalog.get(origin, item)

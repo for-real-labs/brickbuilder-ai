@@ -506,9 +506,7 @@ def test_local_keywords_reach_designer_without_fishing_terms(tmp_path, monkeypat
         )
     directory = tmp_path / "portfolio"
     register(parts, brief, directory=directory)
-    for archive in (REF / "portfolio").glob("*.zip"):
-        if not archive.name.startswith("visual-"):
-            (directory / archive.name).symlink_to(archive)
+    # Exercise this temporary registration independently of other figure donors.
     monkeypatch.setattr(portfolio, "REF", tmp_path)
     portfolio.catalog.cache_clear()
     techniques.choices.cache_clear()
@@ -606,23 +604,59 @@ def test_visual_registration_requires_no_physical_profiles(tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize(
+    "subject,query,section",
+    [
+        ("android", "elbow", "elbow"),
+        ("small mech", "shoulder sockets", "shoulders"),
+        ("robot skeleton", "pelvis", "hips"),
+        ("human", "head", "neck"),
+        ("person", "knee", "knee"),
+        ("character", "hands", "grip"),
+        ("humanoid", "body", "waist"),
+        ("android", "feet", "ankle"),
+    ],
+)
+def test_frame_reaches_designer(tmp_path, subject, query, section):
+    d = design(tmp_path, subject, query, "")
+    assert d.feature_plan["domain"] == "figure"
+    studies = d.feature_plan["studies"]
+    assert studies["model"]["id"] == "reviewed-ultimate-human-frame"
+    assert "reviewed-ultimate-human-frame-" + section in str(features.blocks(d))
+    assert "lesson-ultimate-human-frame-" + section in str(techniques.suggestions(d))
+
+
+def test_subject_fallback_respects_classification_and_ambiguity(monkeypatch):
+    rows = {
+        "a": dict(kind="model", feature="Moon rover", domains=["car"], keywords=["explorer"]),
+        "b": dict(kind="model", feature="Explorer", domains=["figure"], keywords=["space explorer"]),
+        "c": dict(kind="section", feature="Claw", domains=["figure"]),
+    }
+    monkeypatch.setattr(portfolio, "catalog", lambda: rows)
+    assert features.plan_domain("moon rover", []) == "car"
+    assert features.plan_domain("space explorer", []) == "figure"
+    assert features.plan_domain("explorer", []) == ""
+    assert features.plan_domain("claw", []) == ""
+    assert features.plan_domain("car with space explorer", []) == "car"
+
+
+@pytest.mark.parametrize(
     "subject,query,section,method",
     [
         ("old man sitting on chair", "seated posture", "seated-figure", "seated-proportions"),
         ("older person", "tilted neck", "neck", "tilted-neck"),
         ("fisherman", "round stool", "stool", "round-perch"),
         ("fisherman", "flowers", "pond-plants", "floating-foliage"),
-        ("human", "head", "head", "layered-face"),
-        ("humanoid", "body", "torso", "jacket-shell"),
+        ("seated person", "head", "head", "layered-face"),
+        ("seated person", "body", "torso", "jacket-shell"),
         ("guitarist", "grasping", "hand", "rod-grip"),
-        ("basketball player", "hands", "hand", "rod-grip"),
-        ("person", "26047", "hand", "rod-grip"),
-        ("person", "horizontal handle plate", "hand", "rod-grip"),
-        ("astronaut", "feet", "feet", "shoe-shaping"),
+        ("seated person", "hands", "hand", "rod-grip"),
+        ("seated person", "26047", "hand", "rod-grip"),
+        ("seated person", "horizontal handle plate", "hand", "rod-grip"),
+        ("seated person", "feet", "feet", "shoe-shaping"),
         ("fisherman", "elbow", "forearm", "bent-arms"),
-        ("human", "sleeve", "shoulder", "sleeve-cap"),
-        ("human", "pelvis", "hips", "seated-hips"),
-        ("human", "knee", "legs", "bent-knee"),
+        ("seated person", "sleeve", "shoulder", "sleeve-cap"),
+        ("seated person", "pelvis", "hips", "seated-hips"),
+        ("seated person", "knee", "legs", "bent-knee"),
         ("fisherman", "clear water", "water", "water-layers"),
         ("fisherman", "shoreline", "bank", "bank-edge"),
         ("fisherman", "shaft", "rod", "shaft-segments"),
@@ -635,7 +669,7 @@ def test_measured_fisherman_sections_reach_designer(tmp_path, subject, query, se
     assert "reviewed-waters-edge-" + section in blocks
     assert "assembly unverified" not in blocks and "Stud sites" in blocks
     assert "lesson-waters-edge-" + method in str(techniques.suggestions(d))
-    if subject in {"human", "humanoid", "fisherman"}:
+    if subject in {"seated person", "fisherman"}:
         assert d.feature_plan["studies"]["model"]["id"] == "reviewed-waters-edge"
 
 

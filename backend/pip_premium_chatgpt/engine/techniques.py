@@ -245,6 +245,7 @@ def suggestions(d, study=None, review=None, phase="draft"):
                 local_mounts,
                 config,
                 search.history,
+                sources={s["id"] for s in studies.get("sections", []) if f["id"] in s["targets"]},
                 compare=f["id"] in focus and bool(issues.get(f["id"])),
             )
         else:
