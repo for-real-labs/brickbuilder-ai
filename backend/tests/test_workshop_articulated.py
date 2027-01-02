@@ -250,3 +250,11 @@ def test_bar_must_reach_inside_hollow_stud():
     for depth in (24, 19):
         bar.xyz[1] = depth
         assert not articulated.compound([head, bar])
+
+
+def test_socket_on_ball_bar_only_selects_compound_path_with_second_seat():
+    socket = brick("14704", [0, 0, 0])
+    bar = brick("22484", [0, 4, -30], np.diag([-1.0, 1.0, -1.0]))
+    head = brick("4733", [0, 4, -52], np.array([[-1.0, 0, 0], [0, 0, 1], [0, 1, 0]]))
+    assert not articulated.compound([socket, bar])
+    assert set(articulated.compound([socket, bar, head])) == {(0, 1), (2, 1)}

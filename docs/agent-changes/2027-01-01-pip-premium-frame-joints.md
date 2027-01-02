@@ -7,6 +7,7 @@
 ## What changed
 
 Added twelve relative connector poses for ball sockets, hinge plates, clip and handle pairs, and a bar seated inside a hollow stud. Each pose records the two mesh signatures, alignment and release direction.
+The 14704 socket on a 22484 ball bar uses the compound assembly check when the shaft is also seated. Standalone clip mounts retain their existing checks.
 
 ## Why
 
