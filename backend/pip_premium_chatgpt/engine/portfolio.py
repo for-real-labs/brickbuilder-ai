@@ -109,6 +109,13 @@ def animal_source():
     return None
 
 
+def covers_subject(subject, row):
+    """Prefer a full multiword subject match over a single word in a title."""
+    from .hybrid import terms
+
+    return len(subject) > 1 and subject <= terms(row["feature"] + " " + row["shape"])
+
+
 def select(domain, targets, search, issues=None, *, inferred=False):
     """Find one subject study, then match each section independently across donors."""
     if not search:
@@ -145,13 +152,14 @@ def select(domain, targets, search, issues=None, *, inferred=False):
             matched = subject & terms(row["feature"] + " " + row["shape"])
             if matched or hit.get("similarity", 0) >= 0.55:
                 score = hit["score"] + 0.09 * len(subject & terms(row["feature"]))
-                bodies.append((score, row["id"], hit))
+                bodies.append((covers_subject(subject, row), score, row["id"], hit))
         elif row["kind"] == "section":
             sections.append(row)
     result = {}
     parent = None
+    full_subject = False
     if bodies:
-        _, parent, hit = max(bodies)
+        full_subject, _, parent, hit = max(bodies)
         result["model"] = {"id": parent, "title": library[parent]["feature"], "search": hit}
     # A species-name miss should not cost a four-legged animal its chassis.
     animal = animal_source() if domain == "fauna" else None
@@ -230,7 +238,7 @@ def select(domain, targets, search, issues=None, *, inferred=False):
             if set(hit.get("parts", ())).intersection(row.get("key_parts", ())):
                 score += 0.25
             if parent and parent == row.get("parent"):
-                score += 0.1
+                score += 0.4 if full_subject else 0.1
             evidence = dict(
                 hit,
                 local=sorted(anchors),

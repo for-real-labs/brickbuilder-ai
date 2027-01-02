@@ -646,7 +646,7 @@ def test_subject_fallback_respects_classification_and_ambiguity(monkeypatch):
         ("older person", "tilted neck", "neck", "tilted-neck"),
         ("fisherman", "round stool", "stool", "round-perch"),
         ("fisherman", "flowers", "pond-plants", "floating-foliage"),
-        ("seated person", "head", "head", "layered-face"),
+        ("seated human", "head", "head", "layered-face"),
         ("seated person", "body", "torso", "jacket-shell"),
         ("guitarist", "grasping", "hand", "rod-grip"),
         ("seated person", "hands", "hand", "rod-grip"),
@@ -669,7 +669,7 @@ def test_measured_fisherman_sections_reach_designer(tmp_path, subject, query, se
     assert "reviewed-waters-edge-" + section in blocks
     assert "assembly unverified" not in blocks and "Stud sites" in blocks
     assert "lesson-waters-edge-" + method in str(techniques.suggestions(d))
-    if subject in {"seated person", "fisherman"}:
+    if subject in {"seated person", "seated human", "fisherman"}:
         assert d.feature_plan["studies"]["model"]["id"] == "reviewed-waters-edge"
 
 
