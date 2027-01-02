@@ -2,11 +2,10 @@
 
 In a BrickBuilder chat, say **“fix model”** or start directly with **“add as example”** or **“add this as an example.”** You can also select `$brickbuilder-fix-model-or-add-example` in Codex. No earlier generation or edit is required.
 
-- **“Fix model. Smooth the hood and keep the wheel arches.”** Share a generation link or ID, a model file, a local run or a screenshot. The [skill](SKILL.md) reads available generation notes, checks what Pip chose and actually used, and shows comparable views as you iterate. It flags missing evidence and preserves what worked.
-- **“Add this as an example.”** Share a model page, LDraw file, instructions or image. Codex looks for a buildable 3D file first. It briefly reports which existing examples, sections and techniques are similar, what differs and what could be reused or added.
+- **“Fix model. Smooth the hood and keep the wheel arches.”** Share a generation link or ID, a model file, or a local run. The [skill](SKILL.md) reads available generation notes, checks what Pip chose and actually used, and shows comparable views as you iterate. It flags missing evidence and preserves what worked.
+- **“Add this as an example.”** Share an editable model or its download page. Codex checks Studio `.io`, LDraw `.ldr` or `.mpd`, and other files such as `.mod` for usable brick placements. It briefly reports which existing examples, sections and techniques are similar, what differs and what could be reused or added.
 - **New reviewed Premium examples** become candidates for direct construction edits. Codex checks the final adapted assembly, section boundaries and available mounting points. A related prompt can then test what Pip preserves, changes and verifies. See [the editable example checklist](../../../backend/pip_premium_chatgpt/README.md#editable-premium-examples).
-- **When only instructions are available**, Codex works through the steps to reconstruct a private model. It checks part IDs, colors, quantities, repeated subassemblies and attachment points against the checked export. It uses the subassembly boundaries and installation order to identify techniques. [How the skill handles sources and steps](references/add-example.md) explains the evidence and checks.
-- **When only images are available**, Codex explains what it could access and asks before starting a reconstruction. A yes authorizes a draft. Codex identifies inferred details and shows you the result for review.
+- **If the model is missing**, Codex [checks available downloads](references/add-example.md#identify-what-the-user-has) and asks for the exact file or a direct link. Instructions, photos and inventories cannot supply the geometry. An existing adaptation requires your choice before it can stand in for the original.
 
 ## First pause after conversion
 

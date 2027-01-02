@@ -1,4 +1,4 @@
-"""Check a transcribed instruction ledger against a reconstructed LDraw model and Pip's export."""
+"""Check a model step ledger against an editable LDraw model and Pip's export."""
 
 import argparse
 import json
@@ -20,7 +20,7 @@ def reconcile(source, exported, graph, ledger):
     if not isinstance(ledger, list) or not ledger:
         raise ValueError("Provide a list of installation steps")
     if fingerprint(source) != fingerprint(exported):
-        raise ValueError("The reconstructed model differs from the checked export")
+        raise ValueError("The source model differs from the checked export")
     destinations = defaultdict(deque)
     for i, part in enumerate(exported, 1):
         destinations[part.line()].append(i)
@@ -75,10 +75,10 @@ def reconcile(source, exported, graph, ledger):
 
 def trace(source, revision, ledger):
     if source.suffix.lower() not in {".ldr", ".mpd"} or source.stat().st_size > 16 * 1024**2:
-        raise ValueError("Use an LDR or MPD reconstruction up to 16 MiB")
+        raise ValueError("Use an LDR or MPD file up to 16 MiB")
     review = json.loads((revision / "review.json").read_text())
     if not review.get("export_verified") or review.get("matches_approved") is False:
-        raise ValueError("Resolve the failed review before tracing instructions")
+        raise ValueError("Resolve the failed review before tracing model steps")
     checked = audit.replay_files(revision)
     audit.verify(revision, checked=checked)
     exported, _, graph, _ = checked
@@ -90,9 +90,9 @@ def trace(source, revision, ledger):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path, help="Reconstructed LDR or MPD in source order")
+    parser.add_argument("source", type=Path, help="LDR or MPD in source order")
     parser.add_argument("revision", type=Path, help="Directory produced by review_build.py")
-    parser.add_argument("ledger", type=Path, help="Private step and part transcription in JSON")
+    parser.add_argument("ledger", type=Path, help="Private model step and part ledger in JSON")
     args = parser.parse_args()
     try:
         result = trace(args.source, args.revision, json.loads(args.ledger.read_text()))
