@@ -239,6 +239,14 @@ def test_instructions_checked_against_real_review_and_order(checker, monkeypatch
         steps.trace(source, revision, ledger())
 
 
+def test_uncategorized_example_search_finds_frame(monkeypatch):
+    lookup = load_tool(monkeypatch, "find_similar")
+    result = lookup.compare("android", ["elbow"])
+    assert result["domain"] == "figure"
+    assert result["examples"][0]["id"] == "body:study/reviewed-ultimate-human-frame"
+    assert result["examples"][0]["pieces"] == 33
+
+
 def test_reviewed_example_search_reports_placement_count_and_status(monkeypatch):
     lookup = load_tool(monkeypatch, "find_similar")
     result = lookup.compare("seated human", ["grasping"], domain="figure")

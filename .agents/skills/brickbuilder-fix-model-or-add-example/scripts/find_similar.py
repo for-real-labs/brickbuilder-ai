@@ -21,7 +21,7 @@ def compare(subject, queries=(), *, domain=None, digest=None):
     """Return evidence for comparison. Matching words alone do not establish mechanical fit."""
     if not subject.strip():
         raise ValueError("Describe the build first")
-    domain = domain or features.subject(subject)
+    domain = domain or features.plan_domain(subject, [])
     studies = portfolio.catalog()
     methods = techniques.choices()
     rows = {row.id: row for row in search_catalog.registered_records()}
@@ -58,9 +58,18 @@ def compare(subject, queries=(), *, domain=None, digest=None):
         feature = {"section": query, "detail": ""}
         hits = ranker.query(feature)
         results = []
-        for key in sorted(
-            hits, key=lambda k: (not from_named_body(rows[k]), -hits[k]["score"], k)
-        ):
+        terms = hybrid.terms(query)
+
+        def priority(key):
+            row = rows[key]
+            full = (
+                row.kind == "body"
+                and row.key.startswith("study/")
+                and portfolio.covers_subject(terms, studies[row.key.removeprefix("study/")])
+            )
+            return (not from_named_body(row), not full, -hits[key]["score"], key)
+
+        for key in sorted(hits, key=priority):
             row, hit = rows[key], hits[key]
             if row.kind not in kinds:
                 continue

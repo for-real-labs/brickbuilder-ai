@@ -30,12 +30,40 @@ def catalog():
             for key, row in json.loads(book.read("index.json")).items():
                 if key != row["id"] or key in records or not re.fullmatch("[a-z0-9-]+", key):
                     raise ValueError(f"Duplicate or invalid study {key}")
+                if row["kind"] == "model":
+                    # Keep whole-subject phrases separate from expanded descriptions,
+                    # part aliases and construction advice in the search document.
+                    manifest = path.with_suffix(".json")
+                    if manifest.is_file():
+                        row["keywords"] = json.loads(manifest.read_text()).get("keywords", [])
                 if row.get("variant_of"):
                     row["how"] = (
                         f"Alternative to {row['variant_of']}. Use when {row['use_when']}. {row['how']}"
                     )
                 records[key] = dict(row, book=path.name)
     return records
+
+
+def subject_domain(text):
+    """Search all model titles and aliases when ordinary classification has no answer."""
+    from .hybrid import terms
+
+    query = terms(text)
+    if not query:
+        return ""
+    matches = {}
+    for row in catalog().values():
+        if row["kind"] != "model" or row.get("visual_only"):
+            continue
+        for phrase in (row["feature"], *row.get("keywords", ())):
+            cue = terms(phrase)
+            if cue and cue <= query:
+                for domain in row["domains"]:
+                    matches[domain] = max(matches.get(domain, 0), len(cue))
+    # Prefer a more specific phrase, but don't break cross-category ties by file order.
+    best = max(matches.values(), default=0)
+    winners = [domain for domain, score in matches.items() if score == best]
+    return winners[0] if len(winners) == 1 else ""
 
 
 def methods():
@@ -81,6 +109,13 @@ def animal_source():
     return None
 
 
+def covers_subject(subject, row):
+    """Prefer a full multiword subject match over a single word in a title."""
+    from .hybrid import terms
+
+    return len(subject) > 1 and subject <= terms(row["feature"] + " " + row["shape"])
+
+
 def select(domain, targets, search, issues=None, *, inferred=False):
     """Find one subject study, then match each section independently across donors."""
     if not search:
@@ -117,13 +152,14 @@ def select(domain, targets, search, issues=None, *, inferred=False):
             matched = subject & terms(row["feature"] + " " + row["shape"])
             if matched or hit.get("similarity", 0) >= 0.55:
                 score = hit["score"] + 0.09 * len(subject & terms(row["feature"]))
-                bodies.append((score, row["id"], hit))
+                bodies.append((covers_subject(subject, row), score, row["id"], hit))
         elif row["kind"] == "section":
             sections.append(row)
     result = {}
     parent = None
+    full_subject = False
     if bodies:
-        _, parent, hit = max(bodies)
+        full_subject, _, parent, hit = max(bodies)
         result["model"] = {"id": parent, "title": library[parent]["feature"], "search": hit}
     # A species-name miss should not cost a four-legged animal its chassis.
     animal = animal_source() if domain == "fauna" else None
@@ -202,7 +238,7 @@ def select(domain, targets, search, issues=None, *, inferred=False):
             if set(hit.get("parts", ())).intersection(row.get("key_parts", ())):
                 score += 0.25
             if parent and parent == row.get("parent"):
-                score += 0.1
+                score += 0.4 if full_subject else 0.1
             evidence = dict(
                 hit,
                 local=sorted(anchors),
