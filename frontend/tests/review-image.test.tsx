@@ -36,3 +36,34 @@ it('handles an expired session without exposing an image', async () => {
   expect(container.querySelector('img')).toBeNull();
   expect(container.textContent).toContain('Sign in as the model owner');
 });
+
+it('requests notes only on opening and fetches only the active version picture', async () => {
+  const { BuildDetails } = await import('../src/components/BuildDetails');
+  fetchImage.mockReset();
+  let resolve!: (response: Response) => void;
+  fetchImage.mockReturnValueOnce(new Promise<Response>(done => { resolve = done; }));
+  await act(async () => root.render(<BuildDetails id="job" details={{
+    has_notes: true, prompt: 'Build', ai_model: null, piece_limit: null,
+  }} />));
+  expect(fetchImage).not.toHaveBeenCalled();
+  const details = container.querySelector('details')!;
+  await act(async () => { details.open = true; details.dispatchEvent(new Event('toggle')); });
+  expect(fetchImage).toHaveBeenCalledTimes(1);
+  expect(fetchImage.mock.calls[0][0]).toBe('https://api.example.test/generation/job/build-notes');
+  expect(container.textContent).toContain('Loading build notes');
+  fetchImage.mockImplementation(async () => new Response('image'));
+  await act(async () => resolve(Response.json({
+    versions: [{ id: 'v1', views: { side: '/review-image/job/old.png' } },
+      { id: 'v2', selected: true, views: { front: '/review-image/job/new.png' } }],
+    history: [{ turn: 2, tool: 'notes', version: 'v2', decision: 'Fit swivel' }],
+  })));
+  expect(container.textContent).toContain('Fit swivel');
+  expect(fetchImage.mock.calls.map(call => call[0])).toEqual([
+    'https://api.example.test/generation/job/build-notes',
+    'https://api.example.test/generation/job/review-images/new.png',
+  ]);
+  await act(async () => container.querySelector('button')!.click());
+  expect(fetchImage.mock.calls[2][0]).toContain('/review-images/old.png');
+  await act(async () => { details.open = false; details.dispatchEvent(new Event('toggle')); });
+  expect(container.querySelector('img')).toBeNull();
+});

@@ -278,6 +278,15 @@ async def validate_pip_endpoint(generation_id: UUID, auth_info: dict = Depends(g
     return await pip.pip_to_bricks(request, auth_info, source, validate=True, validation_guidance=body.guidance.strip())
 
 
+@app.get("/generation/{generation_id}/build-notes")
+async def build_notes_endpoint(generation_id: UUID, response: Response,
+                               auth_info: dict = Depends(get_optional_identity)):
+    from .utils.visual_review import viewer_notes
+
+    response.headers["Cache-Control"] = "private, no-store"
+    return await viewer_notes(generation_storage, str(generation_id), auth_info)
+
+
 @app.get("/generation/{generation_id}/review-images/{image}")
 async def review_image_endpoint(generation_id: UUID, image: str, auth_info: dict = Depends(get_optional_identity)):
     from .utils.visual_review import review_image

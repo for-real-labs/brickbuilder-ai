@@ -100,6 +100,9 @@ def test_saved_build_details_are_available_only_to_the_owner(monkeypatch):
     visitor = asyncio.run(module.get_generation(request, {'user_id': 'viewer', 'authenticated': True}))
     assert owner.build_details == module.BuildDetails(prompt='A castle', piece_limit=125, ai_model='gpt-6.1-sol')
     assert visitor.build_details is None
+    row["example_selection"] = {"visual_review": {"candidates": {"v1": {"review": "PRIVATE"}}}}
+    owner = asyncio.run(module.get_generation(request, {"user_id": "owner", "authenticated": True}))
+    assert owner.build_details.has_notes and "PRIVATE" not in owner.model_dump_json()
 
 
 def test_manual_recolor_preserves_model_structure_and_can_change_one_piece(monkeypatch):
