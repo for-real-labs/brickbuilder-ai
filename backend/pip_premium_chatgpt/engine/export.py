@@ -41,10 +41,12 @@ def placement_labels(parts):
     joints = compound(parts)
     if not joints:
         from . import hollow_studs
-        from .mechanical import registry, sleeve_pins
+        from .mechanical import door_inserts, registry, sleeve_pins
 
+        doors = door_inserts(parts)
         pins = sleeve_pins(parts)
         eyes = {j for group in pins.values() for j in group}
+        shutters = hollow_studs.suspended_handles(parts)
         inserts = hollow_studs.joints(parts, lambda *_: None)
 
         # Standalone axle mounts and wheel stacks use the same part IDs.
@@ -54,6 +56,15 @@ def placement_labels(parts):
         }
         labels = []
         for i, p in enumerate(parts):
+            if i in doors:
+                labels.append(f"Seat both hinge pins in the {parts[doors[i]].part} holder")
+                continue
+            if i in shutters:
+                labels.append("Seat the handle ends in the facing 87087 studs · tilt 22.5° outward from vertical")
+                continue
+            if p.part == "80326":
+                labels.append("Clip the flag to the top of the pole with both clips engaged")
+                continue
             if i in pins:
                 labels.append("Slide the 3L bar through the three aligned 4081b eyes")
                 continue
@@ -87,6 +98,8 @@ def placement_labels(parts):
 def label(p, *, standalone=False):
     from .mechanical import registry
 
+    if p.part == "6039":
+        return "Center the octagonal cone over the support shown"
     if p.part == "18838":
         return "Align the end sockets of the raised arch with the supports shown"
     if p.part == "37762":

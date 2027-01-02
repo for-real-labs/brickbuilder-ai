@@ -188,3 +188,104 @@ def test_beam_seats_on_pinned_joiner():
     assert not physical.analyze([*model, replace(beam, xyz=beam.xyz + [1, 0, 0])])[0][
         "valid"
     ]
+
+
+def test_suspended_panel_requires_both_facing_open_studs():
+    from pip_premium_chatgpt.engine import export, hollow_studs
+
+    turn = np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]])
+    base = brick("3031", 0, 72, 10)
+    piers = [brick("3005", x, y, 0) for x in (-30, 30) for y in (24, 48)]
+    left = brick("87087", -30, 0, 0, turn)
+    right = brick("87087", 30, 0, 0, turn.T)
+    pitch = hollow_studs.SHUTTER
+    origin = np.array([0, 10, 0]) - pitch @ [0, 2, -20]
+    handle = brick("2540", *origin, pitch, 70)
+    tiles = [
+        brick("3069b", *(origin + pitch @ [x, -8, 10]), pitch @ turn, 70)
+        for x in (-10, 10)
+    ]
+    model = [base, left, right, handle, *tiles, *piers]
+    replay(model)
+    assert "22.5" in export.placement_labels(model)[3]
+    for other in (
+        None,
+        replace(right, matrix=turn),
+        replace(right, xyz=right.xyz + [0, 1, 0]),
+    ):
+        wrong = [base, left, handle, *tiles, *piers]
+        if other is not None:
+            wrong.append(other)
+        assert not physical.analyze(wrong)[0]["valid"]
+
+
+@pytest.mark.parametrize("number", ["60621", "60623"])
+def test_door_requires_both_pins_in_one_frame(number):
+    frame = brick("60596", 0, 0, 0, color=70)
+    base = brick("3031", 0, 144, 10)
+    leaf = brick(number, -32, 0, 5, color=0)
+    replay([base, frame, leaf])
+    assert not physical.analyze([base, frame, replace(leaf, xyz=leaf.xyz + [1, 0, 0])])[
+        0
+    ]["valid"]
+
+
+def test_octagonal_cone_on_four_studs_with_short_flagpole():
+    base = brick("3031", 0, 40, 0)
+    cone = brick("6039", 0, 0, 0, color=0)
+    pole = brick("87994", 0, 5, 0, np.diag([1, -1, -1]), 0)
+    flag = mechanical.place(pole, "80326", 1)
+    replay([base, cone, pole, flag])
+    assert not physical.analyze(
+        [base, cone, replace(pole, xyz=pole.xyz + [0, 1, 0]), flag]
+    )[0]["valid"]
+
+
+def test_diagonal_frame_requires_center_stud():
+    base = brick("3031", 10, 8, 10)
+    seat = brick("3024", 0, 0, 0)
+    c = 2**-0.5
+    frame = brick("30044", 0, -64, 0, np.array([[c, 0, -c], [0, 1, 0], [c, 0, c]]), 70)
+    pane = mechanical.place(frame, "30046", 0)
+    replay([base, seat, frame, pane])
+    assert not physical.analyze(
+        [base, replace(seat, xyz=seat.xyz + [20, 0, 0]), frame, pane]
+    )[0]["valid"]
+
+
+def test_open_stairs_keep_tread_and_foot_checks():
+    floor = brick("41539", 0, 144, 0)
+    stairs = brick("30134", 0, 0, 0, color=70)
+    replay([floor, stairs])
+    assert not physical.analyze([floor, replace(stairs, xyz=stairs.xyz + [0, 1, 0])])[
+        0
+    ]["valid"]
+
+
+def test_hinged_wedge_on_recessed_seats():
+    from pip_premium_chatgpt.engine import parts
+
+    base = brick("3031", 0, 32, 10)
+    seat = brick("3023b", 0, 24, 0)
+    hinge = brick("3937", 0, 0, 0, parts.rotation("F"), 0)
+    lid = parts.pivot_lid(hinge, -70)
+    wedge = replace(lid, part="48933", xyz=lid.xyz - 8 * lid.matrix[:, 1])
+    model = [base, seat, hinge, lid]
+    replay([*model, wedge])
+    assert not physical.analyze([*model, replace(wedge, xyz=wedge.xyz + [1, 0, 0])])[0][
+        "valid"
+    ]
+
+
+@pytest.mark.parametrize("side", [-1, 1])
+def test_castle_leaf_snaps_to_shutter_holder(side):
+    floor = brick("41539", 0, 96, 10)
+    piers = [brick("3005", -10, y, 0) for y in (48, 72)]
+    holder = brick("3581", -10, 0, 0)
+    turn = np.array([[0, 0, side], [0, 1, 0], [-side, 0, 0]])
+    leaf = brick("6105", -10, 0, -12, turn, 70)
+    model = [floor, *piers, holder]
+    replay([*model, leaf])
+    assert not physical.analyze([*model, replace(leaf, xyz=leaf.xyz + [0, 0, 1])])[0][
+        "valid"
+    ]

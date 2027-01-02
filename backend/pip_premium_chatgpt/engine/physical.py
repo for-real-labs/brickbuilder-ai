@@ -45,6 +45,7 @@ from .parts import (
 
 UP = (0, -1, 0)
 PITCHES = (
+    hollow_studs.SHUTTER,
     *HINGE_PITCHES.values(),
     *TILT_ROTATIONS.values(),
     *CLIP_ROTATIONS.values(),
@@ -296,6 +297,16 @@ def _recessed_fits(parts, studs, sockets, normals):
     fits = set()
     for site, child in sockets.items():
         host = studs.get(site)
+        if host is not None and parts[host].part == "60596" and normals[child] == UP:
+            if not contact(parts[child], parts[host]) and not contact(parts[child], parts[host], UP):
+                fits.add(tuple(sorted((host, child))))
+            continue
+        if host is not None and parts[host].part == "2540" and parts[child].part == "3069b":
+            if not contact(parts[child], parts[host]) and not contact(
+                parts[child], parts[host], -parts[child].matrix[:, 1]
+            ):
+                fits.add(tuple(sorted((host, child))))
+            continue
         if host is None or normals[host] != UP or normals[child] != UP:
             continue
         base, cap = parts[host], parts[child]
@@ -311,6 +322,50 @@ def _recessed_fits(parts, studs, sockets, normals):
         if contact(cap, base) != 2 and not contact(cap, base, UP):
             fits.add(tuple(sorted((host, child))))
     return fits
+
+
+def _mesh_clearances(parts, boxes, normals, grid, wedges):
+    """Check open treads, plant stems and tilted wedge recesses against nearby surfaces."""
+    from .contact import contact
+
+    clear = set()
+    plants = {"3741a", "6255", "30176", "32607", "2682a", "15279"}
+    upright = plants | {"30134", "6082", "23996", "3943b"}
+    for i, p in enumerate(parts):
+        leaf = p.part == "32607" and normals[i][1] == 0
+        if not leaf and i not in wedges and (normals[i] != UP or p.part not in upright):
+            continue
+        lo, hi = np.array(boxes[i][:3]), np.array(boxes[i][3:])
+        nearby = {j for cell in cells(lo - 5, hi + 5) for j in grid.get(cell, ())}
+        for j in nearby:
+            if i == j:
+                continue
+            q = parts[j]
+            if leaf:
+                if q.part not in {"2417", "2423", "32607"} or normals[j] != normals[i]:
+                    continue
+                moving, host = p, q
+            elif i in wedges:
+                moving, host = p, q
+            elif p.part == "3943b":
+                if q.part != "3685" or normals[j] != UP:
+                    continue
+                moving, host = p, q
+            elif p.part in {"6082", "23996"}:
+                if q.part not in plants | {"3062b", "4073"} or normals[j] != UP:
+                    continue
+                moving, host = q, p
+            elif normals[j] == UP or (p.part in plants and q.part in {"2417", "2423"}):
+                moving, host = p, q
+            else:
+                continue
+            if contact(moving, host) == 2:
+                continue
+            if not contact(moving, host, -moving.matrix[:, 1]) or (
+                p.part == "30134" and not contact(host, moving, UP)
+            ):
+                clear.add(tuple(sorted((i, j))))
+    return clear
 
 
 def analyze(parts, *, planning=True, replay=None, backfill=True):
@@ -358,6 +413,10 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     )
     from . import mechanical
 
+    wedges = mechanical.hinged_wedges(parts) if backfill else set()
+    diagonal = mechanical.diagonal_windows(parts) if backfill else {}
+    doors = mechanical.door_inserts(parts) if backfill else {}
+    shutters = hollow_studs.suspended_handles(parts) if backfill else {}
     pins = mechanical.sleeve_pins(parts) if backfill else {}
     sleeves = {j for group in pins.values() for j in group}
     rod_parts = set()
@@ -377,6 +436,10 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 g = mechanical.sleeve_profile() if i in sleeves else mechanical.profile(p.part)
             else:
                 g = supported(p.part)
+                if i in wedges:
+                    from dataclasses import replace
+
+                    g = replace(g, sockets=np.array([[-10, 8, 0], [10, 8, 0]]))
         else:
             g = profile(p.part)
         if p.color not in colors(p.part):
@@ -439,6 +502,10 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             and i not in handles
             and i not in clip_hosts
             and i not in rod_parts
+            and i not in diagonal
+            and not (p.part == "30046" and normal == UP and abs(abs(R[0, 0]) - 2**-0.5) < 1e-7)
+            and i not in wedges
+            and i not in shutters
             and not tilted_ball
             and not tabletop
             and (not axial(R) or (i not in mechanical_parts and normal != UP and not side_mount))
@@ -504,7 +571,15 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         precedence.add((host, child))
         exempt.add(tuple(sorted((host, child))))
     frames = {}
-    seated = set()
+    for leaf, frame in doors.items():
+        if frame in frames:
+            issue("duplicate_door", frame, leaf)
+            continue
+        frames[frame] = [leaf]
+        attach(frame, leaf, 2)
+        precedence.add((frame, leaf))
+        exempt.add(tuple(sorted((frame, leaf))))
+    seated = set(doors)
     sockets_by_center = defaultdict(list)
     ball_joints = {}
     for i, p in enumerate(parts):
@@ -577,6 +652,14 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                     for deg in (*TILT_ROTATIONS, 0)
                     if np.array_equal(p.matrix, rotation("B" if deg >= 0 else "F"))
                 )
+            # The hinge can be installed at any quarter turn with the
+            # same relative bearing pose as the 70 degree rear-facing pair.
+            if np.array_equal(p.matrix[:, 1], [0, 1, 0]) and not np.array_equal(p.matrix, rotation("F")):
+                from dataclasses import replace
+
+                local = pivot_lid(p, -70)
+                yaw = p.matrix @ rotation("F")
+                lids = (*lids, replace(local, xyz=p.xyz + yaw @ (local.xyz - p.xyz), matrix=yaw @ local.matrix))
             for lid in lids:
                 for j in ids.get(("3938", joint(lid.xyz)), ()):
                     if np.allclose(parts[j].matrix, lid.matrix, rtol=0, atol=1e-7) and np.allclose(
@@ -701,14 +784,16 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         spans = {
             i
             for i in mechanical_parts
-            if parts[i].part == "18838"
+            if parts[i].part in {"18838", "6039"}
             and normals[i] == UP
             and all(
                 (ints(parts[i].xyz + parts[i].matrix @ s), UP) in studs
-                for s in mechanical.profile("18838").sockets
+                for s in mechanical.profile(parts[i].part).sockets
             )
         }
-        pulls = mechanical.connections(parts, mechanical_parts - stem_hosts.keys() - spans - sleeves - pins.keys(), issue)
+        pulls = mechanical.connections(parts, mechanical_parts - stem_hosts.keys() - spans - sleeves - pins.keys() - doors.keys() - diagonal.keys(), issue)
+        for child, host in diagonal.items():
+            pulls[host, child] = UP
         for pin, eyes in pins.items():
             for eye in eyes:
                 pulls[eye, pin] = tuple(-parts[pin].matrix[:, 1])
@@ -722,8 +807,19 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             attach(a, b)
             precedence.add((a, b))
             exempt.add(tuple(sorted((a, b))))
+    for handle, (left, right) in shutters.items():
+        for host, dx in ((left, 1), (right, -1)):
+            attach(host, handle)
+            precedence.add((host, handle))
+            pulls[host, handle] = (dx, 0, 0)
+            exempt.add(tuple(sorted((host, handle))))
     # Only explicitly paired mechanisms can bypass the surface check.
     mechanisms = exempt.copy()
+    for child, host in diagonal.items():
+        mechanisms.discard(tuple(sorted((host, child))))
+    for handle, hosts in shutters.items():
+        for host in hosts:
+            mechanisms.discard(tuple(sorted((host, handle))))
     for pin, eyes in pins.items():
         for eye in eyes:
             mechanisms.discard(tuple(sorted((eye, pin))))
@@ -823,6 +919,17 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         )
 
     recessed = _recessed_fits(parts, studs, sockets, normals)
+    recessed.update(_mesh_clearances(parts, boxes, normals, grid, wedges))
+    for i in doors:
+        if parts[i].part != "6105":
+            continue
+        for j, other in enumerate(parts):
+            if i == j or normals[j] != UP or not overlaps(boxes[i], boxes[j]):
+                continue
+            from .contact import contact
+
+            if not contact(parts[i], other) and not contact(other, parts[i], UP):
+                recessed.add(tuple(sorted((i, j))))
     exempt.update(recessed)
     clearances = []
     arch_order = set()
@@ -893,6 +1000,10 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 if q in (i, j) or q in seen or not overlaps(box, boxes[q]):
                     continue
                 if tuple(sorted((i, q))) in recessed:
+                    continue
+                if q in shutters and i in shutters[q] and d != UP:
+                    if j is not None:
+                        issue("occupied_connector", i, q, j)
                     continue
                 if (i, q) in pulls and mechanical.registry().get(parts[q].part, {}).get("kind") == "dual_pin":
                     # The fairing spans the stud boxes. Its exact two-pin fixture
@@ -985,6 +1096,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                     issue("missing_chain_anchor", i)
             if i in foundations:
                 continue
+            if i in shutters:
+                continue
             if p.part in {"6082", "23996"} and abs(boxes[i][4] - floor) < 0.05 and normals[i] == UP:
                 continue
             if p.part not in APPROVED and i not in mechanical_parts and i not in mounted:
@@ -1000,6 +1113,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     # Its handle cannot certify the supporting assembly's own rotation.
     roots = turntables.keys() | hinges.keys() | ball_joints.keys()
     roots.difference_update(child for child, host in handles.items() if host in turned)
+    roots.update(diagonal)
+    roots.update(shutters)
     roots.update(child for host, child in pulls if (parts[host].part, parts[child].part) == ("14704", "2736"))
     queue = list(turned.intersection(roots))
     free.difference_update(queue)
@@ -1121,7 +1236,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             i: "bar_socket" if i in pins else hollow_studs.kind(parts[host].part)
             if i in stem_hosts
             else mechanical.mount_entry(parts[host].part, parts[i].part)["kind"]
-            for host, i in pulls
+            for host, i in pulls if i not in shutters
         }
         result["mechanical_connections"] = dict(Counter(kinds.values()))
         loose = sorted(i for i, kind in kinds.items() if kind in mechanical.LOOSE)

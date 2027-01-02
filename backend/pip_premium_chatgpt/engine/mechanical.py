@@ -49,6 +49,12 @@ def profile(number):
     # mesh-and-pose signatures that have passed the mechanical replay suite.
     if signature(number, entry) not in (entry["signature"], *entry.get("additional_signatures", ())):
         raise ValueError("Mechanical geometry changed for " + number)
+    if number == "6039":
+        return parts.Profile(
+            np.array([-20, 0, -20]), mesh.high,
+            np.array([[x, 40, z] for x in (-10, 10) for z in (-10, 10)]),
+            mesh.studs, 2, 2, 5,
+        )
     if number == "32529":
         # The axle carries the joiner. Its two exposed studs carry the beam.
         low = mesh.low.astype(float)
@@ -81,7 +87,19 @@ def extend_rod(host, color):
     )
 
 
+SHORT_FLAG = {
+    "kind": "bar_socket",
+    "host": "87994",
+    "offset": [0, 60, 0],
+    "rotation": [1, 0, 0, 0, -1, 0, 0, 0, -1],
+    "pull": [0, 1, 0],
+    "signature": "6980de3818f5faa58cc384cd52d098dae378e74203163761d1765537c8b440f3",
+}
+
+
 def mount_entry(host, number):
+    if (host, number) == ("87994", "80326"):
+        return SHORT_FLAG
     if (host, number) == ("41682", "14704"):
         return BRACKET_SOCKET
     if (host, number) == ("14704", "2736"):
@@ -110,6 +128,15 @@ def connections(model, moving, issue):
     for i, p in enumerate(model):
         buckets[p.part, tuple(np.rint(p.xyz).astype(int))].append(i)
     alternate = bracket_mounts(model, moving, buckets)
+    for i in moving:
+        flag = model[i]
+        if flag.part != "80326":
+            continue
+        origin = flag.xyz + 60 * flag.matrix[:, 1]
+        for j in buckets.get(("87994", tuple(np.rint(origin).astype(int))), ()):
+            if np.array_equal(model[j].matrix[:, 1], [0, -1, 0]):
+                alternate[i] = SHORT_FLAG
+                break
     occupied = set()
     links = {}
     for i in sorted(moving):
@@ -279,3 +306,78 @@ def sleeve_profile():
     spec = profile("4081b")
     return parts.Profile(spec.low, spec.high, np.array([[0, 8, 0]]),
                          np.array([[0, 0, 0, 0, -1, 0]]), 1, 2, 2)
+
+
+def door_inserts(model):
+    """Closed leaves with both pins centered in a 60596 frame."""
+    frames = {}
+    for i, frame in enumerate(model):
+        if frame.part != "60596" or not np.array_equal(frame.matrix[:, 1], [0, 1, 0]):
+            continue
+        for side in (-1, 1):
+            pos = frame.xyz + frame.matrix @ [side * 32, 0, 5]
+            rot = frame.matrix @ np.diag([-side, 1, -side])
+            frames[tuple(pos), tuple(rot.flat)] = i
+    result = {
+        j: frames[key]
+        for j, leaf in enumerate(model)
+        if leaf.part in {"60621", "60623"}
+        and (key := (tuple(leaf.xyz), tuple(leaf.matrix.flat))) in frames
+    }
+
+
+    # The small shutter holder accepts a left or right castle door.
+    holders = {}
+    for i, p in enumerate(model):
+        if p.part == "3581" and np.array_equal(p.matrix[:, 1], [0, 1, 0]):
+            for turn in ("L", "R"):
+                rot = p.matrix @ parts.rotation(turn)
+                holders[tuple(p.xyz + p.matrix @ [0, 0, -12]), tuple(rot.flat)] = i
+    for j, leaf in enumerate(model):
+        if leaf.part != "6105":
+            continue
+        host = holders.get((tuple(leaf.xyz), tuple(leaf.matrix.flat)))
+        if host is not None:
+            if mesh_digest("3581") != "c0fa09ae98e3af6680c3601f9e210e4563a67cf1a78adb37980f24d823349837":
+                raise ValueError("Changed shutter holder geometry")
+            result[j] = host
+    return result
+
+
+def hinged_wedges(model):
+    """The recessed sockets at the thick end of 48933 sit 8 LDU below its top."""
+    lids = {
+        tuple(np.round(p.xyz, 4)): p
+        for p in model if p.part == "3938"
+    }
+    result = set()
+    for i, p in enumerate(model):
+        if p.part != "48933":
+            continue
+        seat = p.xyz + 8 * p.matrix[:, 1]
+        lid = lids.get(tuple(np.round(seat, 4)))
+        if lid is not None and np.allclose(lid.matrix, p.matrix, atol=1e-7, rtol=0) and np.max(abs(lid.xyz - seat)) < 1e-5:
+            if mesh_digest(p.part) != "06daa800369ac38ad6f2f7cd82a4af779555d25b3e49f5b53631564fceb991ea":
+                raise ValueError("Changed wedge geometry")
+            result.add(i)
+    return result
+
+
+def diagonal_windows(model):
+    """A single stud centers in the open channel under the rounded frame."""
+    posts = {
+        tuple(p.xyz): i
+        for i, p in enumerate(model)
+        if p.part == "3024" and np.array_equal(p.matrix[:, 1], [0, 1, 0])
+    }
+    result = {}
+    for i, p in enumerate(model):
+        if p.part != "30044" or not np.array_equal(p.matrix[:, 1], [0, 1, 0]):
+            continue
+        if abs(abs(p.matrix[0, 0]) - 2**-0.5) > 1e-7:
+            continue
+        seat = p.xyz + [0, 64, 0]
+        host = posts.get(tuple(seat))
+        if host is not None:
+            result[i] = host
+    return result

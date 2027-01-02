@@ -8,6 +8,9 @@ from . import mechanical, parts
 from .ldraw import Instance
 
 MESHES = {
+    "6039": "18bdc2202208710dd6cdf31d4dad1e5529f913f816f1c3f93c767c6c80800863",
+    "2540": "9cc11852ee55a21ba406008ad5237ad1a030bd2059a155d9a52772843adddebe",
+    "87087": "971189db9e13747bcbc771796ae0188733ab0954702809e8a1c4ca737f85a391",
     "30374": "5457797ca9fda1bf193c435c7faac1c50930d35feb16daf4b72a10f1505b114b",
     "3942c": "4c7453bb4cfbc0533ef9532c86a278b2ccebb31baeab581c22773eb98c9cb21e",
     "35480": "a9ded96518b8f150487ae3950c472205f9e4e9ba305c003df93b77bdff16ab54",
@@ -45,7 +48,7 @@ def joints(model, issue):
     """Match both positions and frames. A loose bar cannot support a candle."""
     hosts = defaultdict(list)
     for i, p in enumerate(model):
-        if p.part in ("35480", "87994", "3942c"):
+        if p.part in ("35480", "87994", "3942c", "6039"):
             hosts[p.part, tuple(np.rint(p.xyz))].append(i)
     result = {}
     occupied = set()
@@ -57,8 +60,9 @@ def joints(model, issue):
     # A four-stud bar sits in the open center of the tall cone. The
     # registered flag slips over the other end along the same axis.
     cone = ("30374", ("3942c", (0, 32, 0), np.diag([1, -1, -1])))
+    octagon = ("87994", ("6039", (0, 5, 0), np.diag([1, -1, -1])))
     opposite = ("30374", ("35480", (-10, 4, 0), np.diag([1, -1, -1])))
-    for number, (parent, offset, rotation) in (*FITS.items(), turned, straight, cone, opposite):
+    for number, (parent, offset, rotation) in (*FITS.items(), turned, straight, cone, octagon, opposite):
         for i, p in enumerate(model):
             if p.part != number:
                 continue
@@ -91,4 +95,34 @@ def joints(model, issue):
 
 
 def kind(host):
-    return "hollow_stud" if host in ("35480", "3942c") else "bar_socket"
+    return "hollow_stud" if host in ("35480", "3942c", "6039") else "bar_socket"
+
+
+# At 22.5 degrees from vertical the bar facets line up with the two bores.
+SHUTTER = parts.tilt_rotation(67.5) @ np.diag([-1, 1, -1])
+
+
+def suspended_handles(model):
+    """Match both flush ends of a 2540 bar to inward-facing open studs."""
+    if not any(p.part == "2540" for p in model):
+        return {}
+    seats = {
+        (tuple(p.xyz), tuple(p.matrix[:, 2])): i
+        for i, p in enumerate(model)
+        if p.part == "87087" and np.array_equal(p.matrix[:, 1], [0, 1, 0])
+    }
+    result = {}
+    for i, p in enumerate(model):
+        if p.part != "2540" or not np.allclose(p.matrix, SHUTTER, atol=1e-7, rtol=0):
+            continue
+        pivot = p.xyz + p.matrix @ [0, 2, -20]
+        center = pivot.round()
+        if np.max(abs(center - pivot)) > 1e-5:
+            continue
+        left = seats.get((tuple(center + [-30, -10, 0]), (-1, 0, 0)))
+        right = seats.get((tuple(center + [30, -10, 0]), (1, 0, 0)))
+        if left is not None and right is not None:
+            if any(mechanical.mesh_digest(n) != MESHES[n] for n in ("2540", "87087")):
+                raise ValueError("Changed pivot geometry")
+            result[i] = (left, right)
+    return result

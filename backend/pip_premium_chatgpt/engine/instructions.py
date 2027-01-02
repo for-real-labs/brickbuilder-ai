@@ -22,6 +22,10 @@ def approach(d):
 def unit_text(unit, parts):
     first = parts[unit["ids"][0]]
     kind = unit["kind"]
+    if kind == "window" and first.part == "3581":
+        return "Snap the gate leaf into the shutter holder. Fit the pair with the curved edge at the top."
+    if kind == "window" and first.part == "60596":
+        return "Snap both door pins into the frame on the side shown. Close the door before fitting the frame."
     if kind == "window":
         return "Snap one lattice pane into each side of the frame. Close both leaves and fit the complete window."
     if kind == "wheel":
