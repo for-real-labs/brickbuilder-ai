@@ -76,13 +76,19 @@ def supported(part):
     ):
         raise ValueError("Brickwith geometry changed for " + part)
     low, high = mesh.low.astype(float), mesh.high.astype(float)
+    studs = mesh.studs
+    # The hollow stud on the inverted slope starts 4 LDU inside the body
+    # and is drawn at double height. Its mating plane is flush with its neighbor.
+    if part == "3665a":
+        studs = studs.copy()
+        studs[:, 1] = 0
     # Leave overhangs and recessed features solid. Only expose studs flush with
     # the outside of the envelope. Mesh contacts and insertion remain mandatory.
     points = mesh.faces.reshape(-1, 3)
     for axis in range(3):
         for sign, boundary in ((-1, low), (1, high)):
             plane = boundary[axis] - sign * 4
-            tips = [s for s in mesh.studs if s[axis + 3] == sign and abs(s[axis] - plane) < 0.001]
+            tips = [s for s in studs if s[axis + 3] == sign and abs(s[axis] - plane) < 0.001]
             if not tips:
                 continue
             outside = points[sign * (points[:, axis] - plane) > 0.001]
@@ -93,4 +99,4 @@ def supported(part):
             if not len(outside):
                 boundary[axis] = plane
     w, h, d = np.ceil((high - low) / [20, 8, 20]).astype(int)
-    return parts.Profile(low, high, np.array(row["socket_candidates"]), mesh.studs, w, d, h)
+    return parts.Profile(low, high, np.array(row["socket_candidates"]), studs, w, d, h)

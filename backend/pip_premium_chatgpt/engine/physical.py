@@ -280,6 +280,26 @@ def support(parts, boxes, bodies, turned, foundations, mechanical_parts, normals
     return ground, anchors, center, margin
 
 
+def _terrace_fits(parts, studs, sockets, normals):
+    from .contact import contact
+
+    # The rectangular rock envelope covers its lower terraces. Only
+    # consider plants seated on an actual stud, with a clear vertical ray.
+    terraces = set()
+    for site, plant in sockets.items():
+        rock = studs.get(site)
+        if (
+            rock is not None
+            and parts[rock].part in {"6082", "23996"}
+            and parts[plant].part in {"15279", "30176"}
+            and normals[plant] == UP
+        ):
+            base = parts[rock]
+            if contact(parts[plant], base) != 2 and not contact(parts[plant], base, UP):
+                terraces.add(tuple(sorted((rock, plant))))
+    return terraces
+
+
 def analyze(parts, *, planning=True, replay=None, backfill=True):
     """The catalog extension accepts tested upright mounts and fixed connector poses."""
     n = len(parts)
@@ -393,6 +413,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             np.max(abs(R - ROOF_ROTATIONS[hand, 30])) < 1e-7 for hand in ("L", "R")
         ):
             clip_hosts.add(i)
+        # Side clips and straight hanging chains use the same measured
+        # socket profile. Both chain ends must engage studs below.
+        side_mount = p.part in {"30104", "15712"} and normal[1] == 0 and abs(R[1, 2]) == 1
         if (
             extended
             and i not in stem_hosts
@@ -401,7 +424,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             and i not in rod_parts
             and not tilted_ball
             and not tabletop
-            and (not axial(R) or (i not in mechanical_parts and normal != UP))
+            and (not axial(R) or (i not in mechanical_parts and normal != UP and not side_mount))
         ):
             issue("unsupported_orientation", i)
         normals.append(UP if tabletop else normal)
@@ -764,7 +787,10 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             and not contact(parts[i], parts[j], withdrawal[i])
         )
 
+    terraces = _terrace_fits(parts, studs, sockets, normals)
+    exempt.update(terraces)
     clearances = []
+    arch_order = set()
     tested = set()
     for bucket in grid.values():
         for i, j in combinations(bucket, 2):
@@ -790,6 +816,20 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                     continue
             elif (i in turned or j in turned) and not bodies[i].intersects(bodies[j]):
                 continue
+            # A rounded window nests inside the arch. Check the actual
+            # surfaces and the arch's insertion path, then order it last.
+            if {parts[i].part, parts[j].part} == {"30044", "3659"}:
+                from .contact import contact
+
+                cap, window = (i, j) if parts[i].part == "3659" else (j, i)
+                if (
+                    normals[cap] == normals[window] == UP
+                    and not contact(parts[cap], parts[window])
+                    and not contact(parts[cap], parts[window], UP)
+                ):
+                    arch_order.add((window, cap))
+                    exempt.add((i, j))
+                    continue
             if mechanical_parts and clears_neighbor(i, j):
                 continue
             issue("collision", i, j)
@@ -817,6 +857,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             for q in grid.get(pos, ()):
                 if q in (i, j) or q in seen or not overlaps(box, boxes[q]):
                     continue
+                if tuple(sorted((i, q))) in terraces:
+                    continue
                 if (i, q) in pulls and mechanical.registry().get(parts[q].part, {}).get("kind") == "dual_pin":
                     # The fairing spans the stud boxes. Its exact two-pin fixture
                     # checks the whole brick, including studs, along the pull.
@@ -841,6 +883,13 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 ):
                     continue
                 p = parts[q]
+                # The curved brick's box includes empty space between its
+                # sockets. Check the whole plate, including the extra studs.
+                if p.part == "48092" and parts[i].part == "30565" and normals[q] == d == UP:
+                    from .contact import contact
+
+                    if not contact(p, parts[i]) and not contact(p, parts[i], UP):
+                        continue
                 # A tire's bounding box may contain the studs of the beveled arch.
                 # Test the entire rotating envelope against the mesh, including studs.
                 if (
@@ -888,7 +937,16 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         # Fixed connector poses are checked separately against their one allowed host.
         mounted = {j for site, j in sockets.items() if site in studs and studs[site] != j}
         mounted.update(handles)
+        # A vertical chain can be pressed onto two outward-facing studs in
+        # one motion. A loose end cannot hold the modeled straight pose.
         for i, p in enumerate(parts):
+            if p.part == "30104" and normals[i] != UP:
+                anchors = [
+                    studs.get((ints(p.xyz + p.matrix @ socket), normals[i]))
+                    for socket in supported(p.part).sockets
+                ]
+                if len(anchors) != 2 or any(j is None or j == i for j in anchors):
+                    issue("missing_chain_anchor", i)
             if i in foundations:
                 continue
             if p.part not in APPROVED and i not in mechanical_parts and i not in mounted:
@@ -936,17 +994,22 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         cycle = []
         # The socket withdraws along the positive bar axis, opposite the
         # usual plate removal direction. Use the measured pull for planning.
+        # Side-mounted clip bars slide along the bar instead of through the base.
         # Inverted reed tips also lift off vertically from above the water.
         normals = [
-            joint(withdrawal[i]) if i in rod_parts or i in stem_hosts else d
+            joint(withdrawal[i])
+            if i in rod_parts or i in stem_hosts or (i in withdrawal and parts[i].part == "30374")
+            else d
             for i, d in enumerate(normals)
         ]
+        # Clearance constraints are ordering edges only, never clutch links.
+        dependencies = precedence | arch_order
         if ball_joints and len(groups) == 1:
             order = articulated_sequence(
-                adj, ball_joints, boxes, normals, precedence, exempt, cycle, bodies, detail, issue
+                adj, ball_joints, boxes, normals, dependencies, exempt, cycle, bodies, detail, issue
             )
         else:
-            order = sequence(boxes, normals, precedence, exempt, cycle, bodies)
+            order = sequence(boxes, normals, dependencies, exempt, cycle, bodies)
         if len(order) != n:
             for loop in cycle:
                 issue("insertion_cycle", *loop[:24])
