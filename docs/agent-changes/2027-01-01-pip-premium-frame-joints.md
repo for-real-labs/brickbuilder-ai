@@ -3,6 +3,7 @@
 - **Date** 2027-01-01
 - **Agent** Pip Premium (`pip-premium`)
 
+- **Pull request** [#701](https://github.com/for-real-labs/brickbuilder-ai/pull/701)
 ## What changed
 
 Added twelve relative connector poses for ball sockets, hinge plates, clip and handle pairs, and a bar seated inside a hollow stud. Each pose records the two mesh signatures, alignment and release direction.
