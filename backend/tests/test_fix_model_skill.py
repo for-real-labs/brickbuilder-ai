@@ -440,3 +440,38 @@ def test_preview_separates_body_and_sections_without_publishing(monkeypatch, tmp
     section["ordered_sha256"] = gate.fingerprint(parts[1:], ordered=True)
     assert gate.preview(parts, brief) == dict(expected, model=[])
     assert all(not path.exists() for path in paths)
+
+
+@HAS_LIBRARY
+def test_studio_quarter_turn_roundoff_replays_without_mutating_source(
+    checker, tmp_path
+):
+    source = tmp_path / "studio.ldr"
+    text = PAIR.replace(
+        "1 0 0 0 1 0 0 0 1", "0.000001 0 -1.000001 0 1 0 1.000001 0 0.000001"
+    )
+    source.write_text(text)
+    draft = checker.load_draft(source, [])
+    assert draft.report["exportable"] and draft.report["assembly"]["replay_verified"]
+    assert draft.parts[0].matrix.tolist() == [[0, 0, -1], [0, 1, 0], [1, 0, 0]]
+    assert checker.import_review.diagnose(checker.read_model(source))["issues"] == []
+    assert source.read_text() == text
+    source.write_text(text.replace("4 0 -24", "4 0 -16"))
+    assert not checker.load_draft(source, []).report["valid"]
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        "-1 0 0 0 1 0 0 0 1",
+        "1 0.0001 0 0 1 0 0 0 1",
+        "1 0 0 0 1 0 0 0 0",
+        "0.8 0 -0.6 0 1 0 0.6 0 0.8",
+    ],
+)
+def test_import_preserves_other_transforms_for_strict_checks(checker, tmp_path, values):
+    source = tmp_path / "transform.ldr"
+    source.write_text(BRICK.replace("1 0 0 0 1 0 0 0 1", values))
+    original = checker.read_model(source)
+    reviewed = checker.import_review.canonicalize(original)
+    assert reviewed[0].line() == original[0].line()

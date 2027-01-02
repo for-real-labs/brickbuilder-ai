@@ -11,7 +11,7 @@ from . import contact, ldraw, parts, physical
 @cache
 def catalog_id(number):
     """Only accept official identity redirects backed by identical LDraw geometry."""
-    target = {"3023": "3023b", "6141": "4073"}.get(number)
+    target = {"3023": "3023b", "6141": "4073", "3665": "3665a", "44302": "44302a"}.get(number)
     if not target or parts.colors(number) or not parts.colors(target):
         return number
     a, b = ldraw.geometry(number), ldraw.geometry(target)
@@ -20,9 +20,24 @@ def catalog_id(number):
     return number
 
 
+def _review_instance(p):
+    # Studio stores six decimal places. Composing nested submodels can
+    # accumulate a few units of error in the last digit of a quarter turn.
+    matrix = p.matrix
+    if np.isfinite(matrix).all() and np.max(np.abs(matrix)) <= 1.00001:
+        nearest = matrix.round()
+        if (
+            np.max(np.abs(matrix - nearest)) <= 1e-5 + 1e-12
+            and np.array_equal(nearest.T @ nearest, np.eye(3))
+            and np.linalg.det(nearest) == 1
+        ):
+            matrix = nearest
+    return replace(p, part=catalog_id(p.part), matrix=matrix)
+
+
 def canonicalize(model):
-    """Build a review copy without modifying source instances or changing poses."""
-    return [replace(p, part=catalog_id(p.part)) for p in model]
+    """Resolve identity aliases and grid rotation roundoff in a private copy."""
+    return [_review_instance(p) for p in model]
 
 
 def diagnose(model):
@@ -31,10 +46,11 @@ def diagnose(model):
         raise ValueError("Expected 1..8000 elements")
     changes, issues, selected, indices = [], [], [], []
     for i, p in enumerate(model, 1):
-        number = catalog_id(p.part)
-        if number != p.part:
-            changes.append([i, p.part, number])
-            p = replace(p, part=number)
+        original = p.part
+        p = _review_instance(p)
+        number = p.part
+        if number != original:
+            changes.append([i, original, number])
         colors = parts.colors(number)
         if not colors:
             issues.append([i, "unmapped_part", number])

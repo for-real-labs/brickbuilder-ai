@@ -89,7 +89,7 @@ def _bounds(part):
 def _test(a, b, pose, direction, seated_pose=None):
     r = np.frombuffer(pose)[:9].reshape(3, 3)
     z = np.frombuffer(pose)[9:]
-    d = np.array(direction) if direction else np.zeros(3)
+    d = np.array(direction, dtype=float) if direction else np.zeros(3)
     lo = np.where(d > 1e-9, np.inf, 0)
     hi = np.where(d < -1e-9, np.inf, 0)
     # Cull triangles that cannot meet the other piece's entire envelope.
