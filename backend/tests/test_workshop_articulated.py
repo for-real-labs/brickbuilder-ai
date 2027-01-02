@@ -225,3 +225,28 @@ def test_compound_turntable_requires_one_aligned_pair():
     ):
         with pytest.raises(ValueError, match="turntable"):
             dict(articulated.turntables(invalid))
+
+
+def test_stacked_opposing_ball_plates_replay():
+    model = [
+        brick("22890", [0, 0, -4], np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=float)),
+        brick("22890", [0, 0, 4], np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], dtype=float)),
+        brick("14418", [34, 30, 0], np.array([[0, -1, 0], [-1, 0, 0], [0, 0, -1]], dtype=float)),
+        brick("14418", [-34, 30, 8], np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1]], dtype=float)),
+    ]
+    model = [replace(p, color=0 if p.part == "22890" else 71) for p in model]
+    report = physical.analyze(model)[0]
+    assert report["exportable"] and report["assembly"]["replay_verified"]
+    assert report["ball_joints"] == 2
+    # Moving the second socket into the first plane misses its ball by one plate.
+    model[-1].xyz[2] = 0
+    assert not physical.analyze(model, planning=False)[0]["valid"]
+
+
+def test_bar_must_reach_inside_hollow_stud():
+    head = brick("4733", [0, 0, 0])
+    bar = brick("22484", [0, 22, 0], np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=float))
+    assert articulated.compound([head, bar])[0, 1]["kind"] == "bar"
+    for depth in (24, 19):
+        bar.xyz[1] = depth
+        assert not articulated.compound([head, bar])
