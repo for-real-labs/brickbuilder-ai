@@ -58,6 +58,10 @@ it('requests notes only on opening and fetches only the active version picture',
     history: [{ turn: 2, tool: 'notes', version: 'v2', decision: 'Fit swivel' }],
   })));
   expect(container.textContent).toContain('Fit swivel');
+  expect(details.classList.contains('landing-build-details')).toBe(true);
+  const history = details.querySelector('ol')!;
+  expect(history.classList.contains('overflow-y-auto')).toBe(false);
+  expect(history.classList.contains('md:overflow-y-auto')).toBe(true);
   expect(fetchImage.mock.calls.map(call => call[0])).toEqual([
     'https://api.example.test/generation/job/build-notes',
     'https://api.example.test/generation/job/review-images/new.png',

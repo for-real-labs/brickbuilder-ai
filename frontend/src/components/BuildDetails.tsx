@@ -76,7 +76,7 @@ function IllustratedNotes({ id, notes }: { id: string; notes: Notes }) {
       if (event.currentTarget.open) posthog.capture('build_notes_history_opened', { generation_id: id });
     }}>
       <summary className="cursor-pointer font-medium">Tool history · All versions ({notes.history.length})</summary>
-      <ol className="mt-2 max-h-64 overflow-y-auto text-xs [overflow-wrap:anywhere]">
+      <ol className="mt-2 md:max-h-64 md:overflow-y-auto text-xs [overflow-wrap:anywhere]">
         {notes.history.map((call, idx) => <li key={idx} className={'border-t border-slate-100 p-2 ' + (call.version === active.id ? 'bg-slate-100' : '')}>
           Turn {call.turn} · {call.version ?? 'Workspace'} · <code>{call.tool}</code>
           {call.failed ? ' · Failed' : call.reverted ? ' · Reverted' : ''}
@@ -104,14 +104,14 @@ export function BuildDetails({ id, details }: { id: string; details: NonNullable
     return () => controller.abort();
   }, [id, open, details.has_notes, notes, error]);
 
-  return <details className="mx-3 mt-2 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700"
+  return <details className="landing-build-details mx-3 mt-2 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700"
     onToggle={event => {
       if (event.target !== event.currentTarget) return;
       setOpen(event.currentTarget.open);
       if (event.currentTarget.open) posthog.capture('landing_model_build_details_opened', { generation_id: id });
     }}>
     <summary className="cursor-pointer font-medium">Build details</summary>
-    <dl className="mt-2 grid min-w-0 gap-2 break-words sm:grid-cols-[max-content_minmax(0,1fr)]">
+    <dl className="mt-2 grid min-w-0 gap-2 [overflow-wrap:anywhere] sm:grid-cols-[max-content_minmax(0,1fr)]">
       <dt className="font-medium">Prompt</dt><dd className="whitespace-pre-wrap">{details.prompt || 'Unavailable'}</dd>
       <dt className="font-medium">AI model</dt><dd>{details.ai_model || 'Unavailable'}</dd>
       <dt className="font-medium">Piece limit</dt><dd>{details.piece_limit ?? 'No limit recorded'}</dd>
