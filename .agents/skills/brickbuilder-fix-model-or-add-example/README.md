@@ -25,6 +25,10 @@ Codex checks the approved model against the editable source list, searches the s
 
 See [joint inspection](references/add-example.md#inspect-the-checked-joints) for the offline image tool and [registration checks](references/registration.md#check-assembly-fitting) for the Premium pipeline. Paid trial generations and production deployment are separate from saving an example.
 
+One save normally makes the **whole model selectable** and publishes its useful sections and construction techniques together. “Only save the head” keeps the host out of body selection. “Model only” skips the sections. The [private preview](references/registration.md#choose-what-to-publish) lists exactly which records would be written before approval.
+
+The [reuse review](references/reuse.md) checks five things separately. Can Pip find the section, extract it, fit it automatically to another model, move the installed load and keep it in an actual generation? It includes short prompts, fitting without indexed mounts, and illustrated comparisons of attempted and retained versions when authorized evidence exists.
+
 ## Approval and saving
 
 | What you say | What Codex does |

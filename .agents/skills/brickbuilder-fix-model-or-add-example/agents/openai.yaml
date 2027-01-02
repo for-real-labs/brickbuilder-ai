@@ -1,4 +1,4 @@
 interface:
   display_name: "BrickBuilder Fix Model or Add Example"
   short_description: "Inspect a LEGO build with pictures and teach Pip its techniques"
-  default_prompt: "Use $brickbuilder-fix-model-or-add-example to inspect this build, show me illustrated findings and ask what to preserve or add before saving only the approved Brickwith-compatible model with verified BrickBuilder instructions to Pip Premium."
+  default_prompt: "Use $brickbuilder-fix-model-or-add-example to inspect this build, show me illustrated findings and preview which starting model, sections and techniques Pip Premium could reuse. Verify Brickwith parts and BrickBuilder instructions, then ask for approval before saving the agreed scope."

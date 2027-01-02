@@ -381,3 +381,62 @@ def test_skill_requires_full_brickbuilder_reader_replay(checker, monkeypatch, tm
     viewer["steps"][-1].pop("direction")
     with pytest.raises(ValueError, match="direction"):
         gate.verify(out)
+
+
+@HAS_LIBRARY
+def test_preview_separates_body_and_sections_without_publishing(monkeypatch, tmp_path):
+    from pip_premium_chatgpt.engine import ldraw
+
+    gate = load_tool(monkeypatch, "verify_example")
+    source = tmp_path / "pair.ldr"
+    source.write_text(PAIR)
+    parts = ldraw.load(source)
+    section = {
+        "id": "cap",
+        "feature": "cap",
+        "placements": [2],
+        "lesson": "Cap the wall",
+        "techniques": [
+            {
+                "id": "stack",
+                "feature": "wall",
+                "shape": "stack",
+                "how": "Align studs",
+                "benefit": "Support the cap",
+            }
+        ],
+    }
+    brief = {
+        "id": "pair",
+        "domain": "architecture",
+        "title": "Pair",
+        "author": "Test",
+        "license": "CC0",
+        "shape": "wall",
+        "lesson": "Stack bricks",
+        "sections": [section],
+        "ordered_sha256": gate.fingerprint(parts, ordered=True),
+        "placement_sha256": gate.fingerprint(parts),
+    }
+    paths = []
+
+    def private_register(parts, brief, *, directory):
+        paths.append(directory)
+        register(parts, brief, directory=directory)
+
+    monkeypatch.setattr(gate, "register", private_register)
+    expected = {
+        "model": ["reviewed-pair"],
+        "section": ["reviewed-pair-cap"],
+        "lesson": ["lesson-pair-stack"],
+    }
+    assert gate.preview(parts, brief) == expected
+    assert gate.preview(parts, dict(brief, sections=[])) == dict(
+        expected, section=[], lesson=[]
+    )
+    brief["sections_only"] = True
+    with pytest.raises(ValueError, match="approved placements"):
+        gate.preview(parts, brief)
+    section["ordered_sha256"] = gate.fingerprint(parts[1:], ordered=True)
+    assert gate.preview(parts, brief) == dict(expected, model=[])
+    assert all(not path.exists() for path in paths)
