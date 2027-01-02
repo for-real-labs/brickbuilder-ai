@@ -20,7 +20,8 @@ Send a link or file and say **“Add this as an example to Pip.”** After editi
 1. **Whole model.** You see the current model from useful angles, the closest existing example and what makes this one worth adding.
 2. **Sections and techniques.** Pictures beside each finding show how distinctive shapes, hidden supports, joints and unusual part combinations work. Codex explains what should stay together, what Pip can change and where the method might help another subject.
 3. **Movement.** Where the model supports it, you see the real joint, the complete moving section and a tested second pose. Blue and red on joint diagrams distinguish the fixed and moving halves. Assembly checks and functional checks are reported separately.
-4. **Your input.** Expect a few short questions based on what the inspection found. For a tipper, Codex might ask “Which details should stay recognizable?”, “The bed and hoist move separately. Is that intentional?” and “What else should I add or leave out before saving?” You can correct a finding, nominate a hidden detail, narrow the scope or approve the proposal. Already answered questions and approvals carry forward for the same revision.
+4. **Proposed metadata.** Before saving, Codex shows the actual search terms, part roles and lessons for the example, every selected section and each construction technique, including how they link together.
+5. **Your input.** Expect a few short questions based on what the inspection found. For a tipper, Codex might ask “Which details should stay recognizable?”, “The bed and hoist move separately. Is that intentional?” and “What else should I add or leave out before saving?” You can correct a finding, nominate a hidden detail, narrow the scope or approve the proposal. Already answered questions and approvals carry forward for the same revision.
 
 ## What reaches Pip Premium
 

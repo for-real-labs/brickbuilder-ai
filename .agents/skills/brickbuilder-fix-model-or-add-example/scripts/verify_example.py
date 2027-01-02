@@ -138,7 +138,7 @@ def verify(folder, brief=None):
     return parts
 
 
-def preview(parts, brief):
+def preview(parts, brief, *, metadata=False):
     """Exercise the real writer in isolation and inspect the proposed search records."""
     if brief.get("mode", "reviewed") != "reviewed":
         raise ValueError("Preview requires a reviewed brief")
@@ -151,6 +151,14 @@ def preview(parts, brief):
                 name in records or f"{name}.json" in archive.namelist()
             ):
                 raise ValueError("Section-only archive contains the host")
+    if metadata:
+        # Read the writer's expanded labels and resolved part lists, including
+        # defaults. Only annotate sections that actually made it into the archive.
+        selections = {s["id"]: s["placements"] for s in brief["sections"]}
+        for row in records.values():
+            if row["kind"] == "section":
+                row["placements"] = selections[row["section"]]
+        return records
     return {
         kind: sorted(key for key, row in records.items() if row["kind"] == kind)
         for kind in ("model", "section", "lesson")
@@ -163,14 +171,20 @@ def main():
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--preview", type=Path, metavar="PRIVATE_BRIEF")
     action.add_argument("--register", type=Path, metavar="APPROVED_BRIEF")
+    parser.add_argument(
+        "--metadata", action="store_true",
+        help="Show proposed records and section placement numbers with --preview",
+    )
     args = parser.parse_args()
+    if args.metadata and not args.preview:
+        parser.error("--metadata requires --preview")
     path = args.preview or args.register
     brief = json.loads(path.read_text()) if path else None
     if path and not isinstance(brief, dict):
         parser.error("Expected a JSON study brief")
     parts = verify(args.revision, brief)
     if args.preview:
-        print(json.dumps(preview(parts, brief), indent=2))
+        print(json.dumps(preview(parts, brief, metadata=args.metadata), indent=2))
     elif args.register:
         register(parts, brief)
         print(
