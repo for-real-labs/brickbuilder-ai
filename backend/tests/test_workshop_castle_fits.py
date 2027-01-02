@@ -332,3 +332,26 @@ def test_interlocking_rock_panels_require_clear_surfaces():
     overlap = replace(right, xyz=right.xyz + [20, 0, 0])
     assert contact.contact(left, overlap) == 2
     assert not physical.analyze([left, overlap, tie])[0]["valid"]
+
+
+def test_double_curve_center_post_requires_an_open_side_stud():
+    c = 2**-0.5
+    heading = np.array([[c, 0, -c], [0, 1, 0], [c, 0, c]])
+    side = np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]])
+    base = [brick("3031", 10, 8, -10), brick("3024", 0, 0, 0)]
+    host = brick("87087", 0, -24, 0, heading)
+    curve = brick("93273", *(host.xyz + heading @ [0, 10, -2]), heading @ FRONT @ side)
+    replay([*base, host, curve])
+    for delta in ([1, 0, 0], [0, 1, 0]):
+        with pytest.raises(ValueError, match="Invalid rotation"):
+            physical.analyze([*base, host, replace(curve, xyz=curve.xyz + delta)])
+
+
+@pytest.mark.parametrize("part", ["29119", "29120"])
+def test_side_wedge_assembles_with_its_host(part):
+    side = np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]])
+    host = brick("87087", 0, -24, 0)
+    wing = brick(part, 10, -14, -2, FRONT @ side)
+    model = [brick("3031", 10, 0, -10), host, wing]
+    replay(model)
+    assert not physical.analyze([*model[:-1], replace(wing, xyz=wing.xyz + [1, 0, 0])])[0]["valid"]

@@ -368,7 +368,7 @@ def diagonal_windows(model):
     posts = {
         tuple(p.xyz): i
         for i, p in enumerate(model)
-        if p.part in {"3024", "87087"} and np.array_equal(p.matrix[:, 1], [0, 1, 0])
+        if p.part in {"3024", "87087", "3005"} and np.array_equal(p.matrix[:, 1], [0, 1, 0])
     }
     result = {}
     for i, p in enumerate(model):

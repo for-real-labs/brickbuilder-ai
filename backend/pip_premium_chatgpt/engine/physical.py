@@ -302,7 +302,10 @@ def _recessed_fits(parts, studs, sockets, normals):
             if not contact(parts[child], parts[host]) and not contact(parts[child], parts[host], UP):
                 fits.add(tuple(sorted((host, child))))
             continue
-        if host is not None and (parts[host].part, parts[child].part) in {("2540", "3069b"), ("61252", "3024")}:
+        if host is not None and (parts[host].part, parts[child].part) in {
+            ("2540", "3069b"), ("61252", "3024"), ("87087", "93273"),
+            ("87087", "29119"), ("87087", "29120"), ("52107", "29120"),
+        }:
             if not contact(parts[child], parts[host]) and not contact(
                 parts[child], parts[host], -parts[child].matrix[:, 1]
             ):
@@ -424,6 +427,11 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         p = parts[i]
         frame = p.matrix @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
         faces[joint(p.xyz + p.matrix @ [0, 10, -18])] = (frame, i)
+    curve_hosts = {
+        joint(p.xyz + p.matrix @ [0, 10, -2]): i
+        for i, p in enumerate(parts)
+        if p.part == "87087" and np.array_equal(p.matrix[:, 1], [0, 1, 0])
+    }
     tiles = set()
     for j in handles:
         frame = parts[j].matrix
@@ -480,6 +488,22 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                     tiles.add(i)
                     if p.part == "3069b":
                         g = replace(g, sockets=np.array([[0, 8, 0]]))
+        if p.part in {"93273", "29119", "29120"} and R[1, 1] == 0 and abs(R[1, 0]) == 1:
+            # The 93273 center post nests inside the open side stud.
+            # Its normal two recessed sockets are separate mounting options.
+            host = curve_hosts.get(joint(p.xyz))
+            if p.part == "93273" and host in masonry:
+                from .contact import contact
+
+                base = parts[host]
+                if (np.allclose(R[:, 1], base.matrix[:, 2], atol=1e-7, rtol=0)
+                        and not contact(p, base) and not contact(p, base, -R[:, 1])
+                        and mechanical.mesh_digest(p.part) == "af2fabc54129748a04adce61be024e04db3781927ff7ee6cb7593be871dfa28e"
+                        and mechanical.mesh_digest(base.part) == hollow_studs.MESHES["87087"]):
+                    g = replace(g, sockets=np.array([[0, -8, 0]]))
+                    tiles.add(i)
+            elif axial(R):
+                tiles.add(i)
         # Judge a signed tabletop pose by the receiver frame. Exact pose
         # matching and upright support are checked again in connections().
         tabletop = i in mechanical_parts and mechanical.registry().get(p.part, {}).get("kind") == "tabletop"
@@ -958,6 +982,17 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
 
     recessed = _recessed_fits(parts, studs, sockets, normals)
     recessed.update(_mesh_clearances(parts, boxes, normals, grid, wedges))
+    arch_order = set()
+    for i in tiles:
+        if parts[i].part != "29120" or not axial(parts[i].matrix):
+            continue
+        for j, other in enumerate(parts):
+            if other.part == "3299" and overlaps(boxes[i], boxes[j]):
+                from .contact import contact
+
+                if not contact(parts[i], other) and not contact(parts[i], other, normals[i]):
+                    recessed.add(tuple(sorted((i, j))))
+                    arch_order.add((j, i))
     for i in doors:
         if parts[i].part != "6105":
             continue
@@ -970,7 +1005,6 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 recessed.add(tuple(sorted((i, j))))
     exempt.update(recessed)
     clearances = []
-    arch_order = set()
     tested = set()
     for bucket in grid.values():
         for i, j in combinations(bucket, 2):
@@ -1178,6 +1212,14 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     ground, anchors, center, margin = support(
         parts, boxes, bodies, turned, foundations, mechanical_parts, normals, issue
     )
+    # Opposing wall faces can block horizontal insertion across a courtyard.
+    # First seat the wedge on its only stud, then lower both pieces together.
+    side_pairs = {
+        j: i for i, j in precedence
+        if parts[j].part in {"29119", "29120"} and normals[j][1] == 0
+        and parts[i].part == "87087" and normals[i] == UP
+        and len(adj[j]) == 1 and tuple(sorted((i, j))) in recessed
+    }
     weak = bridges(adj) if len(groups) == 1 else []
     order = []
     if (
@@ -1194,6 +1236,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         # Side-mounted clip bars slide along the bar instead of through the base.
         # Inverted reed tips also lift off vertically from above the water.
         normals = [
+            UP if i in side_pairs else
             joint(withdrawal[i])
             if i in rod_parts or i in stem_hosts or (i in withdrawal and parts[i].part == "30374")
             else d
@@ -1226,7 +1269,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 parts,
                 adj,
                 precedence,
-                turntables | hinges,
+                turntables | hinges | side_pairs,
                 ball_joints,
                 wheels,
                 order,

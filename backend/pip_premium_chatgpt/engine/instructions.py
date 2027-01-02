@@ -56,6 +56,7 @@ def unit_text(unit, parts):
         )
     if kind == "bearing":
         return {
+            "87087": "Press the recessed end of the curved wedge onto the side stud. Fit both pieces together.",
             "3680": "Snap the turntable together. Set the angle shown, then fit it as one unit.",
             "26047": "Snap the clip over the bar. Set the clip 70° from level and seat the round plate diagonally.",
             "3937": "Pair the hinge halves and set the angle shown before fitting the hinge.",

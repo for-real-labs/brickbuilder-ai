@@ -58,6 +58,13 @@ def placement_labels(parts):
         }
         labels = []
         for i, p in enumerate(parts):
+            if p.part in {"29119", "29120"} and abs(p.matrix[1, 0]) == 1:
+                labels.append("Seat the recessed end on the side stud. Match the tapered tip to the view.")
+                continue
+            if p.part == "93273" and abs(p.matrix[1, 0]) == 1:
+                labels.append("Seat the center post inside the hollow side stud at 45°"
+                              if not axial(p.matrix) else "Center the curved face across the two side studs")
+                continue
             if i in windows:
                 labels.append(f"Center the frame at 45° on the top stud of {parts[windows[i]].part}")
                 continue
