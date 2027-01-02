@@ -289,3 +289,46 @@ def test_castle_leaf_snaps_to_shutter_holder(side):
     assert not physical.analyze([*model, replace(leaf, xyz=leaf.xyz + [0, 0, 1])])[0][
         "valid"
     ]
+
+
+def test_diagonal_roof_clip_and_spacer():
+    from pip_premium_chatgpt.engine import handle_clip, parts
+
+    c = 2**-0.5
+    heading = np.array([[c, 0, -c], [0, 1, 0], [c, 0, c]])
+    bar = brick("26047", 0, -8, 0, heading, 0)
+    tilt = heading @ parts.tilt_rotation(70)
+    axis = bar.xyz + heading @ handle_clip.BAR
+    clip = brick("61252", *(axis - tilt @ [0, 2, -20]), tilt, 0)
+    spacer = brick("3024", *(clip.xyz - tilt @ [0, 8, 0]), tilt, 0)
+    panel = brick("61678", *(clip.xyz + tilt @ [0, -24, 10]), tilt @ np.diag([-1, 1, -1]), 0)
+    roof = [brick("3031", 10, 32, -10), brick("3005", 0, 8, 0), brick("3024", 0, 0, 0), bar, clip, spacer, panel]
+    replay(roof)
+    shifted = replace(clip, xyz=clip.xyz + [1, 0, 0])
+    assert not handle_clip.seated_bar_clear(shifted, bar)
+    with pytest.raises(ValueError, match="Invalid rotation"):
+        physical.analyze([*roof[:4], shifted, spacer, panel])
+
+
+@pytest.mark.parametrize("number", ["3069b", "63864"])
+def test_diagonal_masonry_centered_on_single_stud(number):
+
+    c = 2**-0.5
+    heading = np.array([[c, 0, -c], [0, 1, 0], [c, 0, c]])
+    wall = brick("87087", 0, -24, 0, heading)
+    tile = brick(number, *(wall.xyz + heading @ [0, 10, -18]), heading @ FRONT)
+    base = [brick("3031", 10, 8, -10), brick("3024", 0, 0, 0)]
+    replay([*base, wall, tile])
+    floating = replace(wall, xyz=wall.xyz - [0, 8, 0])
+    assert not physical.analyze([*base, floating])[0]["valid"]
+
+
+def test_interlocking_rock_panels_require_clear_surfaces():
+    quarter = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    left = brick("23996", 0, 0, 0, quarter, 72)
+    right = brick("23996", -40, 0, -200, quarter @ quarter, 72)
+    tie = brick("4477", -20, -8, -90, quarter)
+    replay([left, right, tie])
+    overlap = replace(right, xyz=right.xyz + [20, 0, 0])
+    assert contact.contact(left, overlap) == 2
+    assert not physical.analyze([left, overlap, tie])[0]["valid"]

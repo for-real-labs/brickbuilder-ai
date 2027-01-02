@@ -40,9 +40,11 @@ def placement_labels(parts):
 
     joints = compound(parts)
     if not joints:
-        from . import hollow_studs
-        from .mechanical import door_inserts, registry, sleeve_pins
+        from . import handle_clip, hollow_studs
+        from .mechanical import diagonal_windows, door_inserts, registry, sleeve_pins
 
+        windows = diagonal_windows(parts)
+        roof = handle_clip.diagonal_clips(parts, lambda *_: None)
         doors = door_inserts(parts)
         pins = sleeve_pins(parts)
         eyes = {j for group in pins.values() for j in group}
@@ -56,6 +58,21 @@ def placement_labels(parts):
         }
         labels = []
         for i, p in enumerate(parts):
+            if i in windows:
+                labels.append(f"Center the frame at 45° on the top stud of {parts[windows[i]].part}")
+                continue
+            if i in roof:
+                labels.append("Snap the clip onto the 26047 bar at 70°")
+                continue
+            if i in roof.values():
+                labels.append("Set the round plate at 45° with its handle facing out")
+                continue
+            if p.part == "87087" and abs(abs(p.matrix[0, 0]) - 2**-0.5) < 1e-7:
+                labels.append("Turn the side stud diagonally outward at 45°")
+                continue
+            if p.part in {"3069b", "63864"} and abs(abs(p.matrix[0, 1]) - 2**-0.5) < 1e-7:
+                labels.append("Center the tile on the diagonal side stud")
+                continue
             if i in doors:
                 labels.append(f"Seat both hinge pins in the {parts[doors[i]].part} holder")
                 continue

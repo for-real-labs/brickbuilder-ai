@@ -10,6 +10,9 @@ def approach(d):
         return "Press down from above."
     if d[1] > 0.999999:
         return "Turn the build over and attach from underneath."
+    if abs(d[1]) < 1e-6 and min(abs(d[0]), abs(d[2])) > 0.5:
+        corner = ("front" if d[2] > 0 else "rear") + (" right" if d[0] > 0 else " left")
+        return f"Press in diagonally from the {corner}."
     side = (
         ("right" if d[0] > 0 else "left") if abs(d[0]) > 0.9 else ("front" if d[2] > 0 else "rear")
     )
@@ -54,6 +57,7 @@ def unit_text(unit, parts):
     if kind == "bearing":
         return {
             "3680": "Snap the turntable together. Set the angle shown, then fit it as one unit.",
+            "26047": "Snap the clip over the bar. Set the clip 70° from level and seat the round plate diagonally.",
             "3937": "Pair the hinge halves and set the angle shown before fitting the hinge.",
             "60471": "Snap the hinge fingers together. Set the angle shown and fit the pair.",
             "48336": "Snap both clips over the bar. Tilt the plate as shown and fit the pair.",

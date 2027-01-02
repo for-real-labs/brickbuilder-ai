@@ -3,6 +3,7 @@
 import heapq
 import math
 from collections import Counter, defaultdict
+from dataclasses import replace
 from itertools import combinations, product
 
 import numpy as np
@@ -301,7 +302,7 @@ def _recessed_fits(parts, studs, sockets, normals):
             if not contact(parts[child], parts[host]) and not contact(parts[child], parts[host], UP):
                 fits.add(tuple(sorted((host, child))))
             continue
-        if host is not None and parts[host].part == "2540" and parts[child].part == "3069b":
+        if host is not None and (parts[host].part, parts[child].part) in {("2540", "3069b"), ("61252", "3024")}:
             if not contact(parts[child], parts[host]) and not contact(
                 parts[child], parts[host], -parts[child].matrix[:, 1]
             ):
@@ -330,6 +331,12 @@ def _mesh_clearances(parts, boxes, normals, grid, wedges):
 
     clear = set()
     plants = {"3741a", "6255", "30176", "32607", "2682a", "15279"}
+    # The stepped rock panels have ledges and recessed undersides. Check
+    # both assembly orders against the meshes before clearing their boxes.
+    ledges = plants | {
+        "3062b", "4073", "23996", "3001", "3002", "3003", "3004", "3005",
+        "3010", "30145", "14716", "2449", "4460b", "3022", "3070b", "3622", "3623",
+    }
     upright = plants | {"30134", "6082", "23996", "3943b"}
     for i, p in enumerate(parts):
         leaf = p.part == "32607" and normals[i][1] == 0
@@ -348,11 +355,15 @@ def _mesh_clearances(parts, boxes, normals, grid, wedges):
             elif i in wedges:
                 moving, host = p, q
             elif p.part == "3943b":
+                if q.part == "61678":
+                    if not contact(q, p) and not contact(q, p, -q.matrix[:, 1]):
+                        clear.add(tuple(sorted((i, j))))
+                    continue
                 if q.part != "3685" or normals[j] != UP:
                     continue
                 moving, host = p, q
             elif p.part in {"6082", "23996"}:
-                if q.part not in plants | {"3062b", "4073"} or normals[j] != UP:
+                if q.part not in ledges or normals[j] != UP:
                     continue
                 moving, host = q, p
             elif normals[j] == UP or (p.part in plants and q.part in {"2417", "2423"}):
@@ -362,7 +373,7 @@ def _mesh_clearances(parts, boxes, normals, grid, wedges):
             if contact(moving, host) == 2:
                 continue
             if not contact(moving, host, -moving.matrix[:, 1]) or (
-                p.part == "30134" and not contact(host, moving, UP)
+                p.part in {"30134", "6082", "23996"} and not contact(host, moving, UP)
             ):
                 clear.add(tuple(sorted((i, j))))
     return clear
@@ -398,9 +409,22 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             errors.append([reason, *idx])
 
     handles = handle_clip.joints(parts, issue) if backfill else {}
+    roof_clips = handle_clip.diagonal_clips(parts, issue) if backfill else {}
+    handles.update(roof_clips)
     stem_hosts = hollow_studs.joints(parts, issue) if backfill else {}
     clip_hosts = set(handles.values())
     handle_frames = defaultdict(list)
+    masonry = {
+        i for i, p in enumerate(parts)
+        if p.part == "87087" and np.array_equal(p.matrix[:, 1], [0, 1, 0])
+        and abs(abs(p.matrix[0, 0]) - 2**-0.5) < 1e-7
+    }
+    faces = {}
+    for i in masonry:
+        p = parts[i]
+        frame = p.matrix @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
+        faces[joint(p.xyz + p.matrix @ [0, 10, -18])] = (frame, i)
+    tiles = set()
     for j in handles:
         frame = parts[j].matrix
         handle_frames[joint(frame[:, 1])].append(frame)
@@ -434,17 +458,28 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             if mechanical.has_profile(p.part):
                 mechanical_parts.add(i)
                 g = mechanical.sleeve_profile() if i in sleeves else mechanical.profile(p.part)
+                if i in roof_clips:
+                    g = replace(g, studs=geometry(p.part).studs)
             else:
                 g = supported(p.part)
                 if i in wedges:
-                    from dataclasses import replace
-
                     g = replace(g, sockets=np.array([[-10, 8, 0], [10, 8, 0]]))
         else:
             g = profile(p.part)
         if p.color not in colors(p.part):
             issue("unverified_color", i)
         R = p.matrix
+        if p.part in {"3069b", "63864"} and joint(p.xyz) in faces:
+            frame, host = faces[joint(p.xyz)]
+            if np.allclose(R, frame, atol=1e-7, rtol=0):
+                from .contact import contact
+
+                # The open groove beneath a 1x2 tile also accepts a single
+                # centered stud. Require full clearance through insertion.
+                if not contact(p, parts[host]) and not contact(p, parts[host], -R[:, 1]):
+                    tiles.add(i)
+                    if p.part == "3069b":
+                        g = replace(g, sockets=np.array([[0, 8, 0]]))
         # Judge a signed tabletop pose by the receiver frame. Exact pose
         # matching and upright support are checked again in connections().
         tabletop = i in mechanical_parts and mechanical.registry().get(p.part, {}).get("kind") == "tabletop"
@@ -457,6 +492,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             not np.allclose(R.T @ R, np.eye(3), atol=1e-7, rtol=0)
             or not (
                 i in rod_parts
+                or i in tiles
                 or tilted_ball
                 or tabletop
                 or np.allclose(R[:, 1], R[:, 1].round(), atol=1e-7, rtol=0)
@@ -470,7 +506,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         ):
             raise ValueError("Invalid rotation on part " + str(i))
         if not tabletop and not axial(R):
-            if p.part in SIDE | ROLLING | {"3700", "3680"}:
+            if i not in masonry and p.part in SIDE | ROLLING | {"3700", "3680"}:
                 issue("unsupported_bearing_pose", i)
             turned.add(i)
         grid_origin = p.xyz
@@ -503,6 +539,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             and i not in clip_hosts
             and i not in rod_parts
             and i not in diagonal
+            and i not in masonry
+            and i not in tiles
             and not (p.part == "30046" and normal == UP and abs(abs(R[0, 0]) - 2**-0.5) < 1e-7)
             and i not in wedges
             and i not in shutters
@@ -655,7 +693,6 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             # The hinge can be installed at any quarter turn with the
             # same relative bearing pose as the 70 degree rear-facing pair.
             if np.array_equal(p.matrix[:, 1], [0, 1, 0]) and not np.array_equal(p.matrix, rotation("F")):
-                from dataclasses import replace
 
                 local = pivot_lid(p, -70)
                 yaw = p.matrix @ rotation("F")
@@ -791,7 +828,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 for s in mechanical.profile(parts[i].part).sockets
             )
         }
-        pulls = mechanical.connections(parts, mechanical_parts - stem_hosts.keys() - spans - sleeves - pins.keys() - doors.keys() - diagonal.keys(), issue)
+        pulls = mechanical.connections(parts, mechanical_parts - stem_hosts.keys() - spans - sleeves - pins.keys() - doors.keys() - diagonal.keys() - roof_clips.keys(), issue)
         for child, host in diagonal.items():
             pulls[host, child] = UP
         for pin, eyes in pins.items():
@@ -827,7 +864,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         mechanisms.discard(tuple(sorted((host, child))))
     # Use the ordinary test unless the full collar mesh passed with aligned bar facets.
     for child, host in handles.items():
-        if not handle_clip.seated_bar_clear(parts[host], parts[child]):
+        clip, bar = (child, host) if child in roof_clips else (host, child)
+        if not handle_clip.seated_bar_clear(parts[clip], parts[bar]):
             mechanisms.discard(tuple(sorted((host, child))))
     # The fitted window uses full mesh checks even between the panes and frame.
     for frame, panes in frames.items():
@@ -1113,6 +1151,12 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     # Its handle cannot certify the supporting assembly's own rotation.
     roots = turntables.keys() | hinges.keys() | ball_joints.keys()
     roots.difference_update(child for child, host in handles.items() if host in turned)
+    for i in masonry | set(roof_clips.values()):
+        seat = joint(parts[i].xyz + [0, 24 if i in masonry else 8, 0]), UP
+        if sockets.get(seat) == i and studs.get(seat) in adj[i]:
+            roots.add(i)
+        else:
+            issue("missing_pivot", i)
     roots.update(diagonal)
     roots.update(shutters)
     roots.update(child for host, child in pulls if (parts[host].part, parts[child].part) == ("14704", "2736"))

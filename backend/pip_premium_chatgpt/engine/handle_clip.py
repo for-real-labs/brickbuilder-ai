@@ -65,9 +65,17 @@ def joints(model, issue):
 
 
 def seated_bar_clear(clip, handle):
-    """Recheck the 60° collar with aligned facets on the round handle only."""
-    from .contact import _checker
+    """Recheck the 60° and 70° collars with aligned facets on the round handle only."""
+    if clip.part == "61252" and handle.part == "26047":
+        from .parts import tilt_rotation
 
+        if not diagonal_clips([handle, clip], lambda *_: None):
+            return False
+        # Only the inscribed 16-sided bar is re-clocked to the nearest
+        # facet of the clip bore. The supports stay at the actual angle.
+        center = handle.xyz + handle.matrix @ BAR
+        neutral = handle.matrix @ tilt_rotation(2.5)
+        return _bar_mesh_clear(clip, handle, neutral, center - neutral @ BAR)
     if clip.part != "15712" or handle.part != "26047":
         return False
     expected = mounted(clip, 60, handle.color)
@@ -75,6 +83,13 @@ def seated_bar_clear(clip, handle):
         return False
     if not np.allclose(handle.xyz, expected.xyz, atol=1e-6, rtol=0):
         return False
+    neutral = mounted(clip, 0, handle.color)
+    return _bar_mesh_clear(clip, handle, neutral.matrix, neutral.xyz)
+
+
+def _bar_mesh_clear(clip, handle, matrix, xyz):
+    from .contact import _checker
+
     faces = geometry(handle.part).faces
     radius = np.linalg.norm(faces[:, :, 1:] - BAR[1:], axis=2)
     bar = np.all((np.abs(faces[:, :, 0]) <= 4.0001) & (np.abs(radius - 4) < 0.002), axis=1)
@@ -82,8 +97,36 @@ def seated_bar_clear(clip, handle):
         return False
     # Keep both arms and the plate in the actual pose for the full mesh test.
     mesh = faces @ handle.matrix.T + handle.xyz
-    neutral = mounted(clip, 0, handle.color)
-    mesh[bar] = faces[bar] @ neutral.matrix.T + neutral.xyz
+    mesh[bar] = faces[bar] @ matrix.T + xyz
     mesh = np.ascontiguousarray((mesh - clip.xyz) @ clip.matrix, dtype=float)
     host = np.ascontiguousarray(geometry(clip.part).faces, dtype=float)
     return not _checker()(mesh.ctypes.data, len(mesh), host.ctypes.data, len(host), 0, 0, None)
+
+
+def diagonal_clips(model, issue):
+    """A 61252 grips a 26047 on an upright stud at a 45-degree heading."""
+    from .parts import tilt_rotation
+
+    clips = defaultdict(list)
+    axis = np.array([0, 2, -20])
+    for j, p in enumerate(model):
+        if p.part == "61252":
+            clips[tuple(np.rint(p.xyz + p.matrix @ axis))].append(j)
+    pairs = {}
+    for i, p in enumerate(model):
+        if p.part != "26047" or not np.array_equal(p.matrix[:, 1], [0, 1, 0]):
+            continue
+        if abs(abs(p.matrix[0, 0]) - 2**-0.5) > 1e-7:
+            continue
+        center = p.xyz + p.matrix @ BAR
+        for j in clips.get(tuple(np.rint(center)), ()):
+            clip = model[j]
+            if np.max(abs(clip.xyz + clip.matrix @ axis - center)) > 1e-6:
+                continue
+            if not np.allclose(clip.matrix, p.matrix @ tilt_rotation(70), rtol=0, atol=1e-7):
+                continue
+            if j in pairs or i in pairs.values():
+                issue("duplicate_clip_hinge", i, j)
+                continue
+            pairs[j] = i
+    return pairs
