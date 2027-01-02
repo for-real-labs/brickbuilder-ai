@@ -130,3 +130,53 @@ def diagonal_clips(model, issue):
                 continue
             pairs[j] = i
     return pairs
+
+
+def wall_lanterns(model):
+    """Resolve a 48729b stem in an open wall stud and its hanging lantern."""
+    from . import hollow_studs, mechanical
+    from .contact import contact
+
+    poses = {}
+    for i, p in enumerate(model):
+        if p.part in {"48729b", "37776", "3062b"}:
+            poses[p.part, tuple(p.xyz), tuple(p.matrix.flat)] = i
+    result = {}
+    for i, p in enumerate(model):
+        if p.part != "87087" or not np.array_equal(p.matrix[:, 1], [0, 1, 0]):
+            continue
+        # The shaft ends five units inside the wall face. The lantern's
+        # handle runs through the clip center, perpendicular to the stem.
+        center = p.xyz + p.matrix @ [0, 10, -36]
+        arm = p.matrix @ np.array([[0, 0, -1], [-1, 0, 0], [0, 1, 0]])
+        clip = poses.get(("48729b", tuple(center), tuple(arm.flat)))
+        lamp = poses.get(("37776", tuple(center), tuple(p.matrix.flat)))
+        glass = poses.get(("3062b", tuple(center + [0, 22, 0]), tuple(p.matrix.flat)))
+        if None in (clip, lamp, glass):
+            continue
+        if mechanical.mesh_digest(p.part) != hollow_studs.MESHES[p.part]:
+            continue
+        # Registered mechanical profiles pin the glass and clip meshes.
+        # Only the snap-fit of the handle into the elastic jaws is internal.
+        if contact(model[clip], p) or contact(model[clip], p, -arm[:, 1]):
+            continue
+        if contact(model[glass], model[lamp]) or contact(model[glass], model[lamp], (0, 1, 0)):
+            continue
+        if not _clear_lantern_body(model[lamp], model[clip]):
+            continue
+        result[i] = (clip, lamp, glass)
+    return result
+
+
+def _clear_lantern_body(lamp, clip):
+    """Recheck everything outside the 8 LDU bar captured by the clip jaws."""
+    from .contact import _checker
+
+    faces = geometry(lamp.part).faces
+    radius = np.linalg.norm(faces[:, :, 1:], axis=2)
+    bar = np.all((radius < 4.002) & (abs(faces[:, :, 0]) <= 5.751), axis=1)
+    if bar.sum() != 64:
+        return False
+    body = np.ascontiguousarray(faces[~bar] @ lamp.matrix.T + lamp.xyz, dtype=float)
+    jaw = np.ascontiguousarray(geometry(clip.part).faces @ clip.matrix.T + clip.xyz, dtype=float)
+    return not _checker()(body.ctypes.data, len(body), jaw.ctypes.data, len(jaw), 0, 0, None)

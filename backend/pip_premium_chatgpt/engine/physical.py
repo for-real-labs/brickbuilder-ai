@@ -303,7 +303,7 @@ def _recessed_fits(parts, studs, sockets, normals):
                 fits.add(tuple(sorted((host, child))))
             continue
         if host is not None and (parts[host].part, parts[child].part) in {
-            ("2540", "3069b"), ("61252", "3024"), ("87087", "93273"),
+            ("2540", "3069b"), ("61252", "3024"), ("87087", "93273"), ("4733", "93273"),
             ("87087", "29119"), ("87087", "29120"), ("52107", "29120"),
         }:
             if not contact(parts[child], parts[host]) and not contact(
@@ -419,19 +419,24 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     handle_frames = defaultdict(list)
     masonry = {
         i for i, p in enumerate(parts)
-        if p.part == "87087" and np.array_equal(p.matrix[:, 1], [0, 1, 0])
+        if p.part in {"87087", "36841", "4733"} and np.array_equal(p.matrix[:, 1], [0, 1, 0])
         and abs(abs(p.matrix[0, 0]) - 2**-0.5) < 1e-7
     }
     faces = {}
     for i in masonry:
         p = parts[i]
         frame = p.matrix @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
-        faces[joint(p.xyz + p.matrix @ [0, 10, -18])] = (frame, i)
+        depth = 22 if p.part == "36841" else 18
+        faces[joint(p.xyz + p.matrix @ [0, 10, -depth])] = (frame, i)
     curve_hosts = {
         joint(p.xyz + p.matrix @ [0, 10, -2]): i
         for i, p in enumerate(parts)
-        if p.part == "87087" and np.array_equal(p.matrix[:, 1], [0, 1, 0])
+        if p.part in {"87087", "4733"} and np.array_equal(p.matrix[:, 1], [0, 1, 0])
     }
+    for i, p in enumerate(parts):
+        if p.part == "52107" and not axial(p.matrix):
+            frame = p.matrix @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
+            faces[joint(p.xyz + p.matrix @ [0, 10, -18])] = (frame, i)
     tiles = set()
     for j in handles:
         frame = parts[j].matrix
@@ -486,8 +491,22 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 # centered stud. Require full clearance through insertion.
                 if not contact(p, parts[host]) and not contact(p, parts[host], -R[:, 1]):
                     tiles.add(i)
-                    if p.part == "3069b":
+                    if p.part == "3069b" and parts[host].part != "52107":
                         g = replace(g, sockets=np.array([[0, 8, 0]]))
+        if p.part == "52107" and not axial(R):
+            from .contact import contact
+
+            for j in masonry:
+                base = parts[j]
+                if (base.part == "4733" and np.allclose(base.xyz, p.xyz + [0, 24, 0], rtol=0, atol=1e-7)
+                        and np.allclose(base.matrix, R, rtol=0, atol=1e-7)
+                        and mechanical.mesh_digest(base.part) == hollow_studs.MESHES["4733"]
+                        and mechanical.mesh_digest(p.part) == "da88827499a7cd72053183bf7a5fc4233d60fd234d38feeb15e80d83cf6d4439"
+                        and not contact(p, base) and not contact(p, base, UP)):
+                    # The center tube fits the open top stud of the four-sided brick.
+                    g = replace(g, sockets=np.array([[0, 24, 0]]))
+                    tiles.add(i)
+                    break
         if p.part in {"93273", "29119", "29120"} and R[1, 1] == 0 and abs(R[1, 0]) == 1:
             # The 93273 center post nests inside the open side stud.
             # Its normal two recessed sockets are separate mounting options.
@@ -499,7 +518,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 if (np.allclose(R[:, 1], base.matrix[:, 2], atol=1e-7, rtol=0)
                         and not contact(p, base) and not contact(p, base, -R[:, 1])
                         and mechanical.mesh_digest(p.part) == "af2fabc54129748a04adce61be024e04db3781927ff7ee6cb7593be871dfa28e"
-                        and mechanical.mesh_digest(base.part) == hollow_studs.MESHES["87087"]):
+                        and mechanical.mesh_digest(base.part) == hollow_studs.MESHES[base.part]):
                     g = replace(g, sockets=np.array([[0, -8, 0]]))
                     tiles.add(i)
             elif axial(R):
@@ -530,7 +549,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         ):
             raise ValueError("Invalid rotation on part " + str(i))
         if not tabletop and not axial(R):
-            if i not in masonry and p.part in SIDE | ROLLING | {"3700", "3680"}:
+            if i not in masonry and i not in tiles and p.part in SIDE | ROLLING | {"3700", "3680"}:
                 issue("unsupported_bearing_pose", i)
             turned.add(i)
         grid_origin = p.xyz
@@ -837,6 +856,8 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             issue("missing_locking_hinge", i)
         if p.part == "14418" and i not in ball_joints:
             issue("missing_ball", i)
+    lanterns = handle_clip.wall_lanterns(parts) if backfill else {}
+    lamp_clips = {clip for clip, _, _ in lanterns.values()}
     pulls = {}
     glazing = {}
     if mechanical_parts:
@@ -852,7 +873,14 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 for s in mechanical.profile(parts[i].part).sockets
             )
         }
-        pulls = mechanical.connections(parts, mechanical_parts - stem_hosts.keys() - spans - sleeves - pins.keys() - doors.keys() - diagonal.keys() - roof_clips.keys(), issue)
+        pulls = mechanical.connections(parts, mechanical_parts - stem_hosts.keys() - spans - sleeves - pins.keys() - doors.keys() - diagonal.keys() - roof_clips.keys() - lamp_clips, issue)
+        for wall, (clip, lamp, glass) in lanterns.items():
+            h = parts[wall]
+            site = joint(h.xyz + h.matrix @ [0, 10, -10]), joint(-h.matrix[:, 2])
+            if site in sockets:
+                issue("occupied_connector", wall, clip)
+            pulls[wall, clip] = tuple(-h.matrix[:, 2])
+            pulls[clip, lamp] = tuple(-h.matrix[:, 2])
         for child, host in diagonal.items():
             pulls[host, child] = UP
         for pin, eyes in pins.items():
@@ -876,6 +904,9 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
             exempt.add(tuple(sorted((host, handle))))
     # Only explicitly paired mechanisms can bypass the surface check.
     mechanisms = exempt.copy()
+    for wall, (clip, lamp, glass) in lanterns.items():
+        mechanisms.discard(tuple(sorted((wall, clip))))
+        mechanisms.discard(tuple(sorted((glass, lamp))))
     for child, host in diagonal.items():
         mechanisms.discard(tuple(sorted((host, child))))
     for handle, hosts in shutters.items():
@@ -983,16 +1014,29 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     recessed = _recessed_fits(parts, studs, sockets, normals)
     recessed.update(_mesh_clearances(parts, boxes, normals, grid, wedges))
     arch_order = set()
-    for i in tiles:
-        if parts[i].part != "29120" or not axial(parts[i].matrix):
+    # Rounded rims, window reveals and foliage have empty space inside
+    # their boxes. Require both clear meshes and an ordered insertion ray.
+    for i, moving in enumerate(parts):
+        if moving.part == "32607" and normals[i][1] == 0:
+            neighbors = {"3741a"}
+        elif moving.part in {"36841", "3069b"} and (i in masonry or i in tiles):
+            neighbors = {"4073", "30565"}
+        elif moving.part == "29120" and i in tiles and axial(moving.matrix):
+            neighbors = {"3299"}
+        elif moving.part == "85984" and normals[i] == UP and i in turned:
+            neighbors = {"54200"}
+        else:
             continue
         for j, other in enumerate(parts):
-            if other.part == "3299" and overlaps(boxes[i], boxes[j]):
-                from .contact import contact
+            if other.part not in neighbors or not overlaps(boxes[i], boxes[j]):
+                continue
+            if other.part == "54200" and normals[j][1] != 0:
+                continue
+            from .contact import contact
 
-                if not contact(parts[i], other) and not contact(parts[i], other, normals[i]):
-                    recessed.add(tuple(sorted((i, j))))
-                    arch_order.add((j, i))
+            if not contact(moving, other) and not contact(moving, other, normals[i]):
+                recessed.add(tuple(sorted((i, j))))
+                arch_order.add((j, i))
     for i in doors:
         if parts[i].part != "6105":
             continue
@@ -1186,7 +1230,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
     roots = turntables.keys() | hinges.keys() | ball_joints.keys()
     roots.difference_update(child for child, host in handles.items() if host in turned)
     for i in masonry | set(roof_clips.values()):
-        seat = joint(parts[i].xyz + [0, 24 if i in masonry else 8, 0]), UP
+        seat = joint(parts[i].xyz + [0, 24 if i in masonry and parts[i].part != "36841" else 8, 0]), UP
         if sockets.get(seat) == i and studs.get(seat) in adj[i]:
             roots.add(i)
         else:
@@ -1220,6 +1264,31 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         and parts[i].part == "87087" and normals[i] == UP
         and len(adj[j]) == 1 and tuple(sorted((i, j))) in recessed
     }
+    for i, j in precedence:
+        studs_needed = {"87087": 1, "gds-90140": 2}.get(parts[i].part)
+        if not studs_needed or parts[j].part != "85984" or normals[i] != UP:
+            continue
+        if normals[j][1] == 0 and adj[j] == {i: studs_needed}:
+            from .contact import contact
+
+            if not contact(parts[j], parts[i]) and not contact(parts[j], parts[i], normals[j]):
+                side_pairs[j] = i
+    # The side tiles on an outside corner face the opposite wall. Assemble
+    # them on the support before placing it, along with the stepped slope.
+    corners = {}
+    for slope, post in list(side_pairs.items()):
+        if parts[post].part != "gds-90140":
+            continue
+        trim = [j for j in adj[post] if parts[j].part == "3070b" and normals[j][1] == 0]
+        if len(trim) != 2:
+            continue
+        from .contact import contact
+
+        if all(adj[j] == {post: 1} and not contact(parts[j], parts[post], normals[j])
+               and not contact(parts[j], parts[slope], normals[j]) for j in trim):
+            corners[post] = (slope, *sorted(trim))
+            del side_pairs[slope]
+    grouped_trim = {j for group in corners.values() for j in group}
     weak = bridges(adj) if len(groups) == 1 else []
     order = []
     if (
@@ -1236,7 +1305,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
         # Side-mounted clip bars slide along the bar instead of through the base.
         # Inverted reed tips also lift off vertically from above the water.
         normals = [
-            UP if i in side_pairs else
+            UP if i in side_pairs or i in grouped_trim else
             joint(withdrawal[i])
             if i in rod_parts or i in stem_hosts or (i in withdrawal and parts[i].part == "30374")
             else d
@@ -1273,7 +1342,7 @@ def analyze(parts, *, planning=True, replay=None, backfill=True):
                 ball_joints,
                 wheels,
                 order,
-                {**frames, **glazing},
+                {**frames, **glazing, **lanterns, **corners},
                 pulls=pulls,
             )
             operations = solver.plan() if replay is None else replay

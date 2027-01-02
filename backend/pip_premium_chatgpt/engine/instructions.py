@@ -25,6 +25,11 @@ def approach(d):
 def unit_text(unit, parts):
     first = parts[unit["ids"][0]]
     kind = unit["kind"]
+    if kind == "window" and first.part == "gds-90140":
+        return "Fit the slope over two studs, then the two small tiles on the adjacent side. Install the finished corner."
+    if kind == "window" and first.part == "87087":
+        return ("Push the round insert into the lantern from below. Snap the handle into the claw, "
+                "slide the shaft into the open wall stud and fit the assembly.")
     if kind == "window" and first.part == "3581":
         return "Snap the gate leaf into the shutter holder. Fit the pair with the curved edge at the top."
     if kind == "window" and first.part == "60596":
@@ -54,8 +59,11 @@ def unit_text(unit, parts):
             "Build the wheel separately. Insert the axle pin in the bearing brick. Fit the "
             "tire to the rim, press the rim onto the pin and add the cap. Fit the brick."
         )
+    if kind == "bearing" and first.part == "87087" and parts[unit["ids"][1]].part == "85984":
+        return "Press one end of the slope onto the side stud as shown. Fit the pair together."
     if kind == "bearing":
         return {
+            "gds-90140": "Fit the slope over both side studs. Lower the assembled window support into place.",
             "87087": "Press the recessed end of the curved wedge onto the side stud. Fit both pieces together.",
             "3680": "Snap the turntable together. Set the angle shown, then fit it as one unit.",
             "26047": "Snap the clip over the bar. Set the clip 70° from level and seat the round plate diagonally.",

@@ -43,6 +43,11 @@ def placement_labels(parts):
         from . import handle_clip, hollow_studs
         from .mechanical import diagonal_windows, door_inserts, registry, sleeve_pins
 
+        lamps = {}
+        for clip, body, insert in handle_clip.wall_lanterns(parts).values():
+            lamps[clip] = "Seat the shaft in the hollow wall stud with the claw upright"
+            lamps[body] = "Clip the lantern handle into the claw"
+            lamps[insert] = "Press the round brick into the lantern from below"
         windows = diagonal_windows(parts)
         roof = handle_clip.diagonal_clips(parts, lambda *_: None)
         doors = door_inserts(parts)
@@ -58,6 +63,17 @@ def placement_labels(parts):
         }
         labels = []
         for i, p in enumerate(parts):
+            if i in lamps:
+                labels.append(lamps[i])
+                continue
+            if p.part in {"36841", "52107", "4733", "85984"} and abs(abs(p.matrix[0, 0]) - 2**-0.5) < 1e-7:
+                labels.append({
+                    "36841": "Set the bracket at 45° on the round plate, flange outward",
+                    "4733": "Turn the four side studs diagonally",
+                    "52107": "Center the underside pin in the open top stud of the 4733",
+                    "85984": "Press the sloping sill over both studs with its low edge outward",
+                }[p.part])
+                continue
             if p.part in {"29119", "29120"} and abs(p.matrix[1, 0]) == 1:
                 labels.append("Seat the recessed end on the side stud. Match the tapered tip to the view.")
                 continue
@@ -78,7 +94,7 @@ def placement_labels(parts):
                 labels.append("Turn the side stud diagonally outward at 45°")
                 continue
             if p.part in {"3069b", "63864"} and abs(abs(p.matrix[0, 1]) - 2**-0.5) < 1e-7:
-                labels.append("Center the tile on the diagonal side stud")
+                labels.append("Center the tile on the diagonal support")
                 continue
             if i in doors:
                 labels.append(f"Seat both hinge pins in the {parts[doors[i]].part} holder")

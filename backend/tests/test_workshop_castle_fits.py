@@ -355,3 +355,41 @@ def test_side_wedge_assembles_with_its_host(part):
     model = [brick("3031", 10, 0, -10), host, wing]
     replay(model)
     assert not physical.analyze([*model[:-1], replace(wing, xyz=wing.xyz + [1, 0, 0])])[0]["valid"]
+
+
+def test_lantern_requires_centered_handle_and_insert():
+    base = brick("3031", 10, 24, -10)
+    wall = brick("87087", 0, 0, 0)
+    arm = np.array([[0, 0, -1], [-1, 0, 0], [0, 1, 0]])
+    clip = brick("48729b", 0, 10, -36, arm)
+    shell = brick("37776", 0, 10, -36, color=0)
+    insert = brick("3062b", 0, 32, -36, color=57)
+    model = [replace(base, xyz=base.xyz + [0, 48, 0]), brick("3005", 0, 48, 0),
+             brick("3005", 0, 24, 0), wall, clip, shell, insert]
+    replay(model)
+    for i in [-1, -2, -3]:
+        bad = model.copy()
+        bad[i] = replace(bad[i], xyz=bad[i].xyz + [1, 0, 0])
+        assert not physical.analyze(bad)[0]["valid"]
+
+
+def test_wide_sill_centers_on_open_stud():
+    c = 2**-0.5
+    heading = np.array([[c, 0, -c], [0, 1, 0], [c, 0, c]])
+    base = [brick("3031", 10, 8, -10), brick("3024", 0, 0, 0)]
+    post = brick("4733", 0, -24, 0, heading)
+    beam = brick("52107", 0, -48, 0, heading)
+    sill = brick("85984", 0, -48, 0, heading)
+    replay([*base, post, beam, sill])
+    assert not physical.analyze([*base, replace(post, part="87087"), beam, sill])[0]["valid"]
+
+
+def test_adjacent_slope_and_tiles_install_with_their_corner_post():
+    base = brick("3031", 10, 48, -10)
+    post = brick("gds-90140", 0, 0, 0, color=378)
+    slope = brick("85984", 0, 22, -10, np.array([[0, 0, -1], [-1, 0, 0], [0, 1, 0]]))
+    side = np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]])
+    trim = [brick("3070b", 18, y, 0, side @ FRONT) for y in (12, 32)]
+    replay([base, post, slope, *trim])
+    shifted = replace(trim[1], xyz=trim[1].xyz + [0, 1, 0])
+    assert not physical.analyze([base, post, slope, trim[0], shifted])[0]["valid"]
